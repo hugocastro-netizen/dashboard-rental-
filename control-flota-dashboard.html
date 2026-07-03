@@ -1,0 +1,3480 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control de Flota — Mantenimiento &amp; Inspección</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#0F1115;
+    --panel:#161922;
+    --panel-2:#1D212B;
+    --panel-3:#242936;
+    --border:#272C36;
+    --border-strong:#343B49;
+    --text:#E6E8EC;
+    --muted:#8B92A3;
+    --accent:#4C7DFF;
+    --accent-soft:rgba(76,125,255,0.14);
+    --green:#2FB67C;
+    --green-bg:rgba(47,182,124,0.14);
+    --amber:#D9A23B;
+    --amber-bg:rgba(217,162,59,0.14);
+    --red:#E2585A;
+    --red-bg:rgba(226,88,90,0.14);
+    --radius:10px;
+    --mono:'JetBrains Mono', monospace;
+    --sans:'Inter', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg); color:var(--text); font-family:var(--sans); font-size:14px;
+    -webkit-font-smoothing:antialiased; min-height:100vh;
+  }
+  a{color:var(--accent); text-decoration:none;}
+  button, input, select, textarea{font-family:var(--sans);}
+  :focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
+
+  .app-shell{display:flex; min-height:100vh;}
+
+  /* ================= SIDEBAR ================= */
+  .sidebar{
+    width:248px; flex:none; background:var(--panel); border-right:1px solid var(--border);
+    padding:20px 16px; display:flex; flex-direction:column; gap:18px;
+    height:100vh; position:sticky; top:0; overflow:hidden;
+  }
+  .brand{padding:2px 4px 6px;}
+  .brand-mark{
+    width:30px; height:30px; border-radius:7px; background:var(--accent-soft); color:var(--accent);
+    display:flex; align-items:center; justify-content:center; margin-bottom:10px;
+  }
+  .brand-title{font-size:14px; font-weight:700; letter-spacing:-0.01em;}
+  .brand-sub{font-size:11.5px; color:var(--muted); margin-top:2px;}
+
+  .side-label{font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); font-weight:600; padding:0 4px; margin-bottom:8px;}
+  .filter-list{display:flex; flex-direction:column; gap:2px;}
+  .filter-item{
+    display:flex; align-items:center; gap:9px; padding:7px 8px; border-radius:7px; border:none;
+    background:transparent; color:var(--muted); font-size:13px; font-weight:500; cursor:pointer; text-align:left;
+    width:100%; transition:background .12s, color .12s;
+  }
+  .filter-item:hover{background:var(--panel-2); color:var(--text);}
+  .filter-item.active{background:var(--accent-soft); color:var(--accent); font-weight:600;}
+  .filter-item .dot{width:7px; height:7px; border-radius:50%; flex:none;}
+  .filter-item .count{margin-left:auto; font-family:var(--mono); font-size:11.5px; opacity:.85;}
+
+  .filter-list-scroll{flex:1; min-height:60px; overflow-y:auto; padding-right:2px;}
+  .filter-list-scroll::-webkit-scrollbar{width:5px;}
+  .filter-list-scroll::-webkit-scrollbar-thumb{background:var(--border-strong); border-radius:99px;}
+  .movil-item{font-family:var(--mono); font-size:12px;}
+  .movil-item .movil-plate{color:var(--muted); font-weight:400; margin-left:5px; font-family:var(--sans);}
+  .movil-nested{padding-left:13px; margin:1px 0 6px; border-left:1px solid var(--border-strong); display:flex; flex-direction:column; gap:1px;}
+
+  .actions-block{display:flex; flex-direction:column; gap:8px;}
+  .btn{
+    border:1px solid var(--border); background:var(--panel-2); color:var(--text);
+    padding:9px 12px; border-radius:8px; font-size:13px; font-weight:600;
+    display:inline-flex; align-items:center; justify-content:center; gap:7px; cursor:pointer;
+    transition:background .12s, border-color .12s;
+  }
+  .btn:hover{background:var(--panel-3); border-color:var(--border-strong);}
+  .btn-primary{background:var(--accent); border-color:var(--accent); color:#fff;}
+  .btn-primary:hover{background:#3E6CE0;}
+  .btn-ghost{background:transparent;}
+  .btn-block{width:100%;}
+  .btn-icon{width:14px; height:14px; flex:none;}
+  .btn.spin .btn-icon{animation:spin .6s linear;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  .sidebar-footer{margin-top:auto; padding-top:14px; border-top:1px solid var(--border); display:flex; flex-direction:column; gap:8px;}
+  .mode-row{display:flex; align-items:center; justify-content:space-between; font-size:11.5px; color:var(--muted);}
+  .badge-demo{font-family:var(--mono); padding:3px 7px; border-radius:5px; border:1px solid var(--border); background:var(--panel-2); text-transform:uppercase; letter-spacing:.04em; font-size:10px;}
+
+  /* ================= MAIN ================= */
+  .main{flex:1; min-width:0; display:flex; flex-direction:column;}
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between; gap:16px;
+    padding:16px 28px; border-bottom:1px solid var(--border);
+  }
+  .topbar h1{font-size:17px; font-weight:700; margin:0;}
+  .search{
+    display:flex; align-items:center; gap:8px; background:var(--panel); border:1px solid var(--border);
+    border-radius:8px; padding:8px 11px; width:260px;
+  }
+  .search input{background:transparent; border:none; outline:none; color:var(--text); font-size:13px; width:100%;}
+  .search input::placeholder{color:var(--muted);}
+  .search svg{width:15px; height:15px; color:var(--muted); flex:none;}
+
+  .content{padding:24px 28px 60px; max-width:1280px; width:100%;}
+
+  /* ---- KPI stat cards ---- */
+  .kpis{display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:20px;}
+  .kpi-card{background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:16px 18px;}
+  .kpi-card-clickable{cursor:pointer; transition:border-color .12s, background .12s;}
+  .kpi-card-clickable:hover{border-color:var(--accent); background:var(--panel-2);}
+  .full-list-body{max-height:60vh; overflow-y:auto; margin-top:4px;}
+  .kpi-value{font-family:var(--mono); font-size:28px; font-weight:700; line-height:1; color:var(--text);}
+  .kpi-label{font-size:11.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; margin-top:7px;}
+  .kpi-bar{height:3px; border-radius:999px; background:var(--panel-2); margin-top:13px; overflow:hidden;}
+  .kpi-bar-fill{height:100%; border-radius:999px; transition:width .4s ease;}
+  .kpi-subnote{font-size:11.5px; color:var(--muted); margin:-12px 0 20px;}
+
+  /* ---- Pestañas superiores ---- */
+  .top-tabs{display:flex; gap:2px; background:var(--bg); border-bottom:1px solid var(--border); padding:0 16px;}
+  .top-tab{
+    background:transparent; border:none; color:var(--muted); font-size:13px; font-weight:600;
+    padding:12px 16px; cursor:pointer; border-bottom:2px solid transparent;
+  }
+  .top-tab:hover{color:var(--text);}
+  .top-tab.active{color:var(--accent); border-bottom-color:var(--accent);}
+
+  /* ---- Calendario simplificado ---- */
+  .cal-nav{
+    width:24px; height:24px; border-radius:6px; border:1px solid var(--border); background:var(--panel-2);
+    color:var(--text); display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:14px;
+  }
+  .cal-nav:hover{border-color:var(--accent);}
+  .cal-grid{display:grid; grid-template-columns:repeat(7,1fr); gap:4px; margin-top:6px;}
+  .cal-dow{font-size:10.5px; color:var(--muted); text-align:center; padding:4px 0; text-transform:uppercase;}
+  .cal-day{
+    aspect-ratio:1; border-radius:7px; border:1px solid var(--border); background:var(--panel-2);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+    font-size:11px; cursor:pointer; position:relative;
+  }
+  .cal-day.empty{visibility:hidden; cursor:default;}
+  .cal-day:hover{border-color:var(--accent);}
+  .cal-day .cal-dots{display:flex; gap:2px;}
+  .cal-day .cal-dot{width:5px; height:5px; border-radius:50%;}
+  .cal-day.selected{border-color:var(--accent); background:var(--accent-soft);}
+
+  /* ---- Tablero de No Conformidades ---- */
+  .nc-row{display:grid; grid-template-columns:80px 90px 1fr 1fr 110px; gap:8px; align-items:center; padding:9px 4px; border-top:1px solid var(--border); font-size:12.5px;}
+  .nc-row:first-of-type{border-top:none;}
+  .nc-badge{display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:700; padding:3px 8px; border-radius:99px; cursor:pointer; border:none; user-select:none;}
+  .nc-badge.abierta{background:rgba(239,68,68,.15); color:#EF4444;}
+  .nc-badge.cerrada{background:rgba(47,182,124,.15); color:#2FB67C;}
+  .nc-header{display:grid; grid-template-columns:80px 90px 1fr 1fr 110px; gap:8px; padding:6px 4px; font-size:10.5px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; border-bottom:1px solid var(--border-strong); margin-bottom:4px;}
+  .btn-icon-sm{
+    width:26px; height:26px; border-radius:6px; border:1px solid var(--border); background:var(--panel-2);
+    color:var(--muted); font-size:12px; cursor:pointer; flex:none; display:flex; align-items:center; justify-content:center;
+  }
+  .btn-icon-sm:hover{ border-color:var(--accent); color:var(--accent); }
+  .btn-icon-red:hover{ border-color:var(--red); color:var(--red); }
+
+  .chart-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted);pointer-events:none;}
+
+  .cal-banner{
+    display:flex; align-items:center; gap:8px; padding:9px 12px; border-radius:8px; font-size:12px; font-weight:600;
+    margin:10px 0 4px;
+  }
+  .cal-banner svg{width:15px; height:15px; flex:none;}
+  .cal-banner.ok{background:var(--green-bg); color:var(--green);}
+  .cal-banner.warn{background:var(--amber-bg); color:var(--amber);}
+  .cal-banner.error{background:var(--red-bg); color:var(--red);}
+  .cal-banner.neutral{background:var(--panel-2); color:var(--muted); font-weight:500;}
+
+  /* ---- Estadística de mantenimientos por ítem (general / por sucursal) ---- */
+  .item-stats{background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:14px 18px; margin-bottom:20px;}
+  .item-stats-head{display:flex; justify-content:space-between; align-items:baseline; font-size:12.5px; margin-bottom:9px;}
+  .item-stats-head span:first-child{color:var(--muted);}
+  .item-stats-pct{font-family:var(--mono); font-weight:700; font-size:14px; color:var(--green);}
+  .item-stats-bar{display:flex; height:8px; border-radius:999px; overflow:hidden; background:var(--panel-2);}
+  .item-stats-bar span{display:block; height:100%;}
+  .item-stats-legend{display:flex; gap:16px; flex-wrap:wrap; margin-top:9px; font-size:11.5px; color:var(--muted);}
+  .item-stats-legend .dot{width:7px; height:7px; border-radius:50%; display:inline-block; margin-right:5px;}
+  .item-stats-legend .muted{margin-left:auto;}
+
+  /* ---- Two-panel row ---- */
+  .panel-row{display:grid; grid-template-columns:1.3fr 1fr; gap:14px; margin-bottom:20px;}
+  .panel{background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:16px 18px;}
+  .panel-title{font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); font-weight:700; margin-bottom:10px; display:flex; align-items:center; justify-content:space-between;}
+  .panel-empty{font-size:12.5px; color:var(--muted); padding:10px 0;}
+
+  .list-row{display:flex; align-items:center; gap:11px; padding:9px 0; border-top:1px solid var(--border); cursor:pointer;}
+  .list-row:first-of-type{border-top:none;}
+  .list-row:hover .list-title{color:var(--accent);}
+  .list-rank{font-family:var(--mono); font-size:11px; color:var(--muted); width:14px; flex:none;}
+  .list-plate{font-family:var(--mono); font-weight:700; font-size:12.5px; flex:none; width:80px;}
+  .list-title{flex:1; font-size:12.5px; font-weight:500; min-width:0;}
+  .list-bar-wrap{flex:1.1; height:5px; border-radius:999px; background:var(--panel-2); overflow:hidden; min-width:54px; display:none;}
+  .list-bar{display:block; height:100%; border-radius:999px;}
+  .list-right{font-family:var(--mono); font-size:11.5px; color:var(--muted); flex:none; white-space:nowrap;}
+  .tag-gravedad{font-size:10px; padding:2px 6px; border-radius:5px; font-weight:700; text-transform:uppercase; letter-spacing:.03em; flex:none;}
+
+  @media(min-width:780px){ .list-bar-wrap{display:block;} }
+
+  /* ---- Vehicle grid ---- */
+  .grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(270px,1fr)); gap:14px;}
+  .card{
+    background:var(--panel); border:1px solid var(--border); border-radius:var(--radius);
+    padding:14px 15px 13px; cursor:pointer; border-left:3px solid var(--border); transition:border-color .12s, background .12s;
+  }
+  .card:hover{background:var(--panel-2); border-left-color:var(--accent);}
+  .card.status-green{border-left-color:var(--green);}
+  .card.status-amber{border-left-color:var(--amber);}
+  .card.status-red{border-left-color:var(--red);}
+
+  .card-top{display:flex; justify-content:space-between; align-items:flex-start; gap:8px;}
+  .plate{font-family:var(--mono); font-weight:700; font-size:13.5px; letter-spacing:.02em; background:var(--panel-2); border:1px solid var(--border); border-radius:5px; padding:2px 7px;}
+  .model{font-size:12px; color:var(--muted); margin-top:5px;}
+  .zona-tag{font-size:11px; color:var(--muted); display:flex; align-items:center; gap:4px; margin-top:4px;}
+  .zona-tag svg{width:10px; height:10px;}
+  .status-pill{font-family:var(--mono); font-size:9.5px; letter-spacing:.04em; text-transform:uppercase; padding:3px 8px; border-radius:999px; font-weight:700; flex:none;}
+  .status-pill.status-green{background:var(--green-bg); color:var(--green);}
+  .status-pill.status-amber{background:var(--amber-bg); color:var(--amber);}
+  .status-pill.status-red{background:var(--red-bg); color:var(--red);}
+
+  .km-row{margin:12px 0 9px; display:flex; align-items:baseline; gap:6px;}
+  .km-row .num{font-family:var(--mono); font-size:19px; font-weight:700;}
+  .km-row .unit{font-family:var(--mono); font-size:10.5px; color:var(--muted); text-transform:uppercase;}
+  .last-inspect{font-size:11.5px; color:var(--muted); margin-bottom:11px; display:flex; align-items:center; gap:5px;}
+  .last-inspect.stale{color:var(--amber);}
+  .last-inspect svg{width:12px; height:12px; flex:none;}
+
+  .item-chips{display:flex; flex-wrap:wrap; gap:5px;}
+  .item-chip{font-size:10.5px; padding:3px 7px; border-radius:5px; display:flex; align-items:center; gap:5px; border:1px solid var(--border); color:var(--muted); font-weight:500;}
+  .item-chip .dot{width:6px; height:6px; border-radius:50%; flex:none;}
+  .item-chip.more{border-style:dashed;}
+
+  .empty{text-align:center; padding:50px 20px; color:var(--muted); border:1px dashed var(--border); border-radius:var(--radius); font-size:13px;}
+
+  /* ================= MODALS ================= */
+  .modal-backdrop{
+    position:fixed; inset:0; background:rgba(6,7,10,0.7);
+    display:none; align-items:flex-start; justify-content:center; padding:36px 16px; z-index:50; overflow-y:auto;
+  }
+  .modal-backdrop.open{display:flex;}
+  .modal{background:var(--panel); border:1px solid var(--border); border-radius:14px; max-width:760px; width:100%; padding:22px; position:relative; animation:fadein .12s ease;}
+  .modal.form-modal{max-width:440px;}
+  @keyframes fadein{from{opacity:0;} to{opacity:1;}}
+  .modal-close{position:absolute; top:16px; right:16px; background:var(--panel-2); border:1px solid var(--border); border-radius:7px; width:28px; height:28px; display:flex; align-items:center; justify-content:center; color:var(--muted); cursor:pointer;}
+  .modal h3{margin:0 0 4px; font-size:16px;}
+  .form-hint{font-size:12px; color:var(--muted); margin:0 0 16px;}
+
+  .modal-head{display:flex; justify-content:space-between; align-items:flex-start; gap:16px; padding-right:34px;}
+  .modal-head .model{font-size:13px; color:var(--muted); margin-top:4px;}
+  .modal-head .zona-tag{margin-top:6px;}
+  .modal-meta{display:flex; gap:20px; margin:16px 0 16px; flex-wrap:wrap;}
+  .modal-meta div{font-size:11.5px; color:var(--muted);}
+  .modal-meta strong{display:block; color:var(--text); font-family:var(--mono); font-size:13px; margin-top:2px;}
+
+  .section-label{font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:18px 0 9px; font-weight:700; display:flex; align-items:center; justify-content:space-between;}
+  .section-label .link-btn{font-size:11px; color:var(--accent); font-weight:600; cursor:pointer; text-transform:none; letter-spacing:0;}
+
+  .maint-row{display:flex; align-items:center; gap:10px; padding:8px 0; border-top:1px solid var(--border);}
+  .maint-row:first-of-type{border-top:none;}
+  .maint-name{flex:1.2; font-size:12.5px; font-weight:500; min-width:0;}
+  .maint-bar-wrap{flex:1.3; height:6px; border-radius:999px; background:var(--panel-2); overflow:hidden;}
+  .maint-bar{height:100%; border-radius:999px;}
+  .maint-right{font-family:var(--mono); font-size:11.5px; width:120px; text-align:right; flex:none;}
+  .maint-check{
+    width:24px; height:24px; border-radius:6px; border:1px solid var(--border); background:var(--panel-2);
+    display:flex; align-items:center; justify-content:center; color:var(--muted); flex:none; cursor:pointer;
+  }
+  .maint-check:hover{border-color:var(--accent); color:var(--accent);}
+  .maint-check svg{width:13px; height:13px;}
+  .maint-postpone{
+    width:24px; height:24px; border-radius:6px; border:1px solid var(--border); background:var(--panel-2);
+    display:flex; align-items:center; justify-content:center; color:var(--muted); flex:none; cursor:pointer;
+  }
+  .maint-postpone:hover{border-color:#9D8CFF; color:#9D8CFF;}
+  .maint-postpone svg{width:13px; height:13px;}
+  .tag-postergado{
+    font-size:10px; padding:2px 7px; border-radius:5px; font-weight:700; text-transform:uppercase; letter-spacing:.03em;
+    background:rgba(157,140,255,0.15); color:#9D8CFF; flex:none; cursor:help;
+  }
+
+  .photo-row{display:flex; gap:10px; margin-top:4px;}
+  .photo-box{width:120px; height:84px; border-radius:8px; border:1px solid var(--border); background:var(--panel-2); display:flex; align-items:center; justify-content:center; color:var(--muted); flex:none;}
+  .photo-img{width:120px; height:84px; border-radius:8px; border:1px solid var(--border); object-fit:cover; flex:none; background:var(--panel-2);}
+
+  /* ---- Galería de fotos (2 rondas x 4 ángulos) ---- */
+  .foto-ronda{margin-bottom:12px;}
+  .foto-ronda:last-child{margin-bottom:0;}
+  .foto-ronda-label{font-size:11.5px; color:var(--muted); font-weight:600; margin-bottom:7px;}
+  .foto-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:8px;}
+  .foto-slot{display:flex; flex-direction:column; gap:5px; align-items:center;}
+  .photo-img-sm{width:100%; height:64px; border-radius:7px; border:1px solid var(--border); object-fit:cover; background:var(--panel-2);}
+  .photo-box-sm{width:100%; height:64px; border-radius:7px; border:1px solid var(--border); background:var(--panel-2); display:flex; align-items:center; justify-content:center; color:var(--muted);}
+  .foto-slot-label{font-size:10px; color:var(--muted); text-align:center;}
+  @media(max-width:480px){ .foto-grid{grid-template-columns:repeat(2,1fr);} }
+  .history-row{display:flex; justify-content:space-between; font-size:11.5px; color:var(--muted); padding:6px 0; border-top:1px solid var(--border);}
+  .history-row:first-of-type{border-top:none;}
+  .history-row span:first-child{color:var(--text); font-family:var(--mono);}
+
+  .rep-row{padding:9px 0; border-top:1px solid var(--border); font-size:12px;}
+  .rep-row:first-of-type{border-top:none;}
+  .rep-row .rep-top{display:flex; justify-content:space-between; gap:8px; margin-bottom:3px;}
+  .rep-row .rep-date{font-family:var(--mono); color:var(--muted); font-size:11px;}
+  .rep-row .rep-desc{color:var(--text);}
+
+  /* ---- Tire diagram ---- */
+  .tire-wrap{display:flex; gap:18px; align-items:flex-start; flex-wrap:wrap;}
+  .tire-legend{display:flex; flex-direction:column; gap:8px; font-size:11.5px; color:var(--muted); padding-top:6px;}
+  .tire-legend .leg-item{display:flex; align-items:center; gap:7px;}
+  .tire-legend .leg-dot{width:9px; height:9px; border-radius:50%; flex:none;}
+
+  /* ---- Resumen de salud (ficha médica) ---- */
+  .health-summary{display:flex; gap:10px; margin:14px 0 18px;}
+  .hs-item{
+    flex:1; background:var(--panel-2); border:1px solid var(--border); border-radius:10px;
+    padding:12px 14px; display:flex; align-items:center; gap:9px;
+  }
+  .hs-dot{width:10px; height:10px; border-radius:50%; flex:none;}
+  .hs-num{font-family:var(--mono); font-size:20px; font-weight:700;}
+  .hs-label{font-size:11.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.03em;}
+
+  /* ---- Bloques de mantenimiento por categoría ---- */
+  .cat-block{background:var(--panel-3); border:1px solid var(--border); border-radius:10px; padding:12px 14px; margin-bottom:10px;}
+  .cat-block:last-child{margin-bottom:0;}
+  .cat-head{display:flex; align-items:center; gap:9px; margin-bottom:4px;}
+  .cat-icon{width:26px; height:26px; border-radius:7px; background:var(--accent-soft); color:var(--accent); display:flex; align-items:center; justify-content:center; flex:none;}
+  .cat-icon svg{width:15px; height:15px;}
+  .cat-title{font-size:12.5px; font-weight:700;}
+  .cat-count{margin-left:auto; font-size:11px; font-weight:600;}
+
+  /* ---- Tarjetas de salud de componentes ---- */
+  .salud-cards{display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;}
+  .salud-card{
+    flex:1; min-width:200px; background:var(--panel-3); border:1px solid var(--border); border-radius:10px;
+    padding:11px 12px; display:flex; align-items:center; gap:10px;
+  }
+  .salud-icon{width:32px; height:32px; border-radius:8px; display:flex; align-items:center; justify-content:center; flex:none;}
+  .salud-icon svg{width:17px; height:17px;}
+  .salud-icon.s-bueno{background:var(--green-bg); color:var(--green);}
+  .salud-icon.s-regular{background:var(--amber-bg); color:var(--amber);}
+  .salud-icon.s-malo{background:var(--red-bg); color:var(--red);}
+  .salud-icon.s-sindato{background:var(--panel-2); color:var(--muted);}
+  .salud-info{flex:1; min-width:0;}
+  .salud-info .salud-name{font-size:12.5px; font-weight:600;}
+  .salud-info .salud-ref{font-size:10.5px; color:var(--muted); margin-top:2px;}
+
+  /* ---- Bloques del modal ---- */
+  .modal-block{background:var(--panel-2); border:1px solid var(--border); border-radius:10px; padding:14px 16px; margin-bottom:12px;}
+  .modal-block .section-label{margin-top:0;}
+  .modal-block:last-child{margin-bottom:0;}
+  .movil-tag{font-family:var(--mono); font-size:11px; color:var(--muted); background:var(--panel-3); border:1px solid var(--border); border-radius:5px; padding:2px 7px; margin-left:6px;}
+  .meta-line{font-size:12px; color:var(--muted); line-height:1.7;}
+  .meta-line strong{color:var(--text);}
+  .info-line{font-size:11.5px; color:var(--muted); margin-top:8px;}
+
+  /* ---- Cubiertas: inputs de mm + zona ---- */
+  .tire-input-row{display:flex; align-items:center; gap:8px; padding:7px 0; border-top:1px solid var(--border);}
+  .tire-input-row:first-of-type{border-top:none;}
+  .tire-input-row .tire-pos-label{font-family:var(--mono); font-size:11.5px; font-weight:700; width:64px; flex:none;}
+  .tire-input-row .tire-dot{width:9px; height:9px; border-radius:50%; flex:none;}
+  .tire-input-row input[type=number], .tire-input-row select{
+    background:var(--panel-3); border:1px solid var(--border); border-radius:6px; color:var(--text);
+    padding:6px 8px; font-size:12.5px; outline:none;
+  }
+  .tire-input-row input[type=number]:focus, .tire-input-row select:focus{border-color:var(--accent);}
+  .tire-input-row input[type=number]{width:64px; flex:none;}
+  .tire-input-row select{flex:1; min-width:90px;}
+  .tire-mm-suffix{font-size:11px; color:var(--muted); flex:none;}
+
+  /* ---- Salud (amortiguadores / elásticos) ---- */
+  .salud-row{display:flex; align-items:center; gap:10px; padding:8px 0; border-top:1px solid var(--border);}
+  .salud-row:first-of-type{border-top:none;}
+  .salud-name{flex:1; font-size:12.5px; font-weight:500;}
+  .salud-chip{
+    font-size:11px; font-weight:700; padding:5px 11px; border-radius:6px; cursor:pointer; text-transform:uppercase; letter-spacing:.03em;
+    border:1px solid var(--border); transition:opacity .12s;
+  }
+  .salud-chip:hover{opacity:.8;}
+  .salud-chip.s-bueno{background:var(--green-bg); color:var(--green);}
+  .salud-chip.s-regular{background:var(--amber-bg); color:var(--amber);}
+  .salud-chip.s-malo{background:var(--red-bg); color:var(--red);}
+  .salud-chip.s-sindato{background:var(--panel-3); color:var(--muted);}
+
+  /* ---- Catálogo de mantenimientos ---- */
+  #catalogoModalBackdrop input, #catalogoModalBackdrop select{
+    background:var(--panel-2); border:1px solid var(--border); border-radius:7px; color:var(--text);
+    padding:8px 10px; font-size:13px; outline:none;
+  }
+  #catalogoModalBackdrop input:focus, #catalogoModalBackdrop select:focus{border-color:var(--accent);}
+  .cat-row{display:flex; align-items:center; gap:8px; padding:8px 0; border-top:1px solid var(--border);}
+  .cat-row:first-of-type{border-top:none;}
+  .cat-row-name{flex:1.4; font-size:12.5px; font-weight:600; min-width:0;}
+  .cat-row select{flex:1; min-width:120px; font-size:12px; padding:6px 8px;}
+  .cat-row input{width:84px; flex:none; font-size:12px; padding:6px 8px;}
+  .cat-row-delete{
+    width:28px; height:28px; border-radius:7px; border:1px solid var(--border); background:var(--panel-2);
+    color:var(--muted); display:flex; align-items:center; justify-content:center; cursor:pointer; flex:none;
+  }
+  .cat-row-delete:hover{border-color:var(--red); color:var(--red);}
+  .cat-row-delete svg{width:14px; height:14px;}
+
+  /* ---- Form fields ---- */
+  .field{display:flex; flex-direction:column; gap:5px; margin-bottom:13px;}
+  .field label{font-size:12px; color:var(--muted); font-weight:600;}
+  .field input, .field select, .field textarea{
+    background:var(--panel-2); border:1px solid var(--border); border-radius:7px; color:var(--text);
+    padding:8px 10px; font-size:13px; outline:none; resize:vertical;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus{border-color:var(--accent);}
+
+  /* ---- Info modal (conectar datos) ---- */
+  .info-modal p, .info-modal li{font-size:13px; line-height:1.55; color:var(--muted);}
+  .info-modal strong{color:var(--text);}
+  .info-modal h4{font-size:13px; margin:18px 0 6px; color:var(--text);}
+  .info-modal ol{padding-left:20px; margin:8px 0;}
+  .info-modal pre{background:#0A0B0E; border:1px solid var(--border); border-radius:8px; padding:12px; font-family:var(--mono); font-size:11.5px; color:var(--text); overflow-x:auto; line-height:1.55;}
+
+  /* ---- Toasts ---- */
+  .toast-wrap{position:fixed; bottom:18px; right:18px; display:flex; flex-direction:column; gap:8px; z-index:80;}
+  .toast{
+    background:var(--panel-3); border:1px solid var(--border-strong); color:var(--text); font-size:12.5px;
+    padding:10px 14px; border-radius:8px; opacity:0; transform:translateY(6px); transition:opacity .2s, transform .2s; max-width:280px;
+  }
+  .toast.show{opacity:1; transform:translateY(0);}
+  .toast.toast-warn{border-color:var(--amber); color:var(--amber);}
+
+  footer.note{margin-top:30px; font-size:11.5px; color:var(--muted); text-align:center;}
+
+  @media (prefers-reduced-motion: reduce){ *{animation:none !important; transition:none !important;} }
+
+  @media (max-width:980px){
+    .app-shell{flex-direction:column;}
+    .sidebar{width:100%; height:auto; position:static; overflow:visible; flex-direction:row; flex-wrap:wrap; gap:16px; border-right:none; border-bottom:1px solid var(--border);}
+    .filter-list-scroll{max-height:160px; flex:none; width:100%;}
+    .filter-list{flex-direction:row; flex-wrap:wrap;}
+    .filter-item{width:auto;}
+    .sidebar-footer{margin-top:0; border-top:none; flex-direction:row; flex-wrap:wrap;}
+    .panel-row{grid-template-columns:1fr;}
+    .kpis{grid-template-columns:repeat(2,1fr);}
+    .content{padding:20px 16px 50px;}
+    .topbar{padding:14px 16px;}
+    .search{width:auto; flex:1;}
+  }
+</style>
+</head>
+<body>
+
+<div class="top-tabs">
+  <button class="top-tab active" data-tab="flota">🚐 Flota</button>
+  <button class="top-tab" data-tab="reclamos">📋 Reclamos &amp; NC</button>
+</div>
+
+<div class="app-shell">
+
+  <aside class="sidebar" id="sidebarFlota">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17h2l1.5-5h11L19 17h2M5 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0zm10 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0z"/></svg>
+      </div>
+      <div class="brand-title">Control de Flota</div>
+      <div class="brand-sub">Mantenimiento &amp; inspección</div>
+    </div>
+
+    <div style="display:flex; flex-direction:column; min-height:0; flex:1;">
+      <div class="side-label">Sucursales y móviles</div>
+      <div class="filter-list filter-list-scroll" id="zonaTreeList"></div>
+    </div>
+
+    <div>
+      <div class="side-label">Filtrar por estado</div>
+      <div class="filter-list" id="estadoFilterList"></div>
+    </div>
+
+    <div class="actions-block">
+      <button class="btn btn-primary btn-block" id="openMantBtn">
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+        Registrar mantenimiento
+      </button>
+      <button class="btn btn-block" id="openRepBtn">
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 1 0 1.4l-1 1-2.4-2.4 1-1a1 1 0 0 1 1.4 0zM3 21l1.5-5L11 9.5 14.5 13 8 19.5z"/></svg>
+        Registrar reparación
+      </button>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="mode-row"><span>Estado</span><span class="badge-demo" id="modeBadge">Cargando…</span></div>
+      <div class="mode-row"><span id="syncInfo">Sin sincronizar</span></div>
+      <button class="btn btn-ghost btn-block" id="refreshBtn">
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 4v6h-6"/></svg>
+        Actualizar
+      </button>
+      <button class="btn btn-ghost btn-block" id="connectBtn">Conectar mis datos</button>
+      <button class="btn btn-ghost btn-block" id="catalogoBtn">Catálogo de mantenimientos</button>
+    </div>
+  </aside>
+
+  <div class="main" id="mainFlota">
+    <div class="topbar">
+      <h1>Resumen de flota</h1>
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+        <input id="searchInput" type="text" placeholder="Buscar por móvil, patente o modelo…">
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="kpis" id="kpiRow"></div>
+      <div class="kpi-subnote" id="kpiSubnote"></div>
+
+      <div class="panel-row">
+        <div class="panel">
+          <div class="panel-title">Atención prioritaria</div>
+          <div id="priorityList"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-title">Reparaciones recientes</div>
+          <div id="repairsList"></div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-bottom:20px;">
+        <div class="panel-title">Documentación — VTO ITV / VTV</div>
+        <div id="docsList"></div>
+      </div>
+
+      <div class="grid" id="vehicleGrid"></div>
+
+      <footer class="note">Conectado a Google Sheets — sin backend adicional para lectura, con un endpoint propio para los registros.</footer>
+    </div>
+  </div>
+
+  <aside class="sidebar" id="sidebarReclamos" style="display:none;">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      </div>
+      <div class="brand-title">Reclamos &amp; NC</div>
+      <div class="brand-sub">Reservas en viaje</div>
+    </div>
+
+    <div>
+      <div class="side-label">Sede</div>
+      <div class="filter-list" id="recSedeFilterList"></div>
+    </div>
+
+    <div style="display:flex; flex-direction:column; min-height:0; flex:1;">
+      <div class="side-label">Mes</div>
+      <div class="filter-list filter-list-scroll" id="recMesFilterList"></div>
+    </div>
+
+    <div class="actions-block">
+      <button class="btn btn-primary btn-block" id="openReservaBtn">
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>
+        Cargar reserva
+      </button>
+      <button class="btn btn-block" id="openRecBtn">
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+        Cargar reclamo
+      </button>
+      <button class="btn btn-block" id="openResenasBtn">
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 21 12 17.77 5.82 21 7 14.14l-5-4.87 6.91-1.01L12 2z"/></svg>
+        Cargar reseñas del mes
+      </button>
+      <button class="btn btn-block" id="openInformeBtn">
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>
+        Generar informe PDF
+      </button>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="mode-row"><span>Estado</span><span class="badge-demo" id="modeBadgeRec">—</span></div>
+      <div class="mode-row"><span id="syncInfoRec">—</span></div>
+      <button class="btn btn-ghost btn-block" id="refreshBtnRec">
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 4v6h-6"/></svg>
+        Actualizar
+      </button>
+    </div>
+  </aside>
+
+  <div class="main" id="mainReclamos" style="display:none;">
+    <div class="topbar">
+      <h1>Reclamos &amp; No Conformidades</h1>
+    </div>
+    <div class="content">
+      <div class="kpis" id="recKpiRow"></div>
+      <div class="kpi-subnote" id="recKpiSubnote"></div>
+
+      <!-- Fila de gráficos -->
+      <div class="panel-row" style="margin-bottom:20px;">
+        <div class="panel" style="flex:1.3;">
+          <div class="panel-title">Tendencia anual — reclamos mes a mes</div>
+          <div style="position:relative;height:220px;"><canvas id="chartTendencia" width="400" height="220"></canvas><div class="chart-loading" id="loadTendencia">Cargando…</div></div>
+        </div>
+        <div class="panel" style="flex:0.9;">
+          <div class="panel-title">Situación — <span id="tituloTorta">último mes con datos</span></div>
+          <div style="position:relative;height:220px;"><canvas id="chartTorta" width="300" height="220"></canvas><div class="chart-loading" id="loadTorta">Cargando…</div></div>
+        </div>
+      </div>
+
+      <div class="panel-row" style="margin-bottom:20px;">
+        <div class="panel">
+          <div class="panel-title">Pareto de reclamos por móvil</div>
+          <div style="position:relative;height:220px;"><canvas id="chartParetoMovil" width="400" height="220"></canvas></div>
+          <div id="paretoMovilDetalle" style="margin-top:12px;"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-title">Pareto por causa de reclamo</div>
+          <div style="position:relative;height:220px;"><canvas id="chartParetoCausa" width="400" height="220"></canvas></div>
+          <div id="paretoCausaDetalle" style="margin-top:10px;font-size:11.5px;color:var(--muted);"></div>
+          <div id="recCategoriaList" style="display:none;"></div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-bottom:20px;">
+        <div class="panel-title">
+          Reseñas Google Maps — tendencia mensual
+          <span style="margin-left:auto;font-size:11px;color:var(--muted);font-weight:400;">Cargá cada mes desde "Cargar reseñas del mes"</span>
+        </div>
+        <div style="position:relative;height:200px;"><canvas id="chartResenas" width="600" height="200"></canvas></div>
+        <div id="resenasSummary" style="display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:12px;"></div>
+      </div>
+
+      <div class="panel" style="margin-bottom:20px;">
+        <div class="panel-title">Pendientes de cargar (check-outs sin reporte registrado)</div>
+        <div id="recPendientesList"></div>
+      </div>
+
+      <div class="panel panel-accordion" style="margin-bottom:20px;">
+        <div class="panel-title accordion-toggle" id="recRegistrosToggle" style="cursor:pointer;user-select:none;">
+          <span>Registros cargados</span>
+          <span style="color:var(--muted);font-size:11px;font-weight:400;margin-left:8px;">tocá para ver y editar</span>
+          <span class="accordion-arrow" id="recRegistrosArrow" style="margin-left:auto;">▼</span>
+        </div>
+        <div id="recRegistrosList" style="display:none;"></div>
+      </div>
+
+      <div class="panel-row">
+        <div class="panel">
+          <div class="panel-title">Reclamos por sede</div>
+          <div id="recSedeList"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-title">
+            <span id="recCalMesLabel">Calendario</span>
+            <span style="margin-left:auto; display:flex; gap:6px;">
+              <span class="cal-nav" id="recCalPrev">‹</span>
+              <span class="cal-nav" id="recCalNext">›</span>
+            </span>
+          </div>
+          <div id="recCalEstadoBanner"></div>
+          <div class="cal-grid" id="recCalGrid"></div>
+          <div id="recCalDayDetail" style="margin-top:10px;"></div>
+        </div>
+      </div>
+
+      <!-- Tablero de No Conformidades -->
+      <div class="panel" style="margin-top:20px;">
+        <div class="panel-title">
+          Tablero de No Conformidades
+          <span style="margin-left:auto;font-size:11px;color:var(--muted);font-weight:400;">Cada reclamo cargado genera una NC automáticamente</span>
+        </div>
+        <div id="ncTablero"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal detalle vehículo -->
+<div class="modal-backdrop" id="vehicleModalBackdrop">
+  <div class="modal" id="vehicleModal"></div>
+</div>
+
+<!-- Modal listado completo (al tocar una tarjeta de Al día / Próximos / Vencidos) -->
+<div class="modal-backdrop" id="fullListModalBackdrop">
+  <div class="modal">
+    <button class="modal-close" data-close-fulllist>✕</button>
+    <h3 id="fullListTitle">Ítems</h3>
+    <div class="full-list-body" id="fullListBody"></div>
+  </div>
+</div>
+
+<!-- Modal registrar mantenimiento -->
+<div class="modal-backdrop" id="mantModalBackdrop">
+  <div class="modal form-modal">
+    <button class="modal-close" data-close-mant>✕</button>
+    <h3>Registrar mantenimiento realizado</h3>
+    <p class="form-hint">Actualiza directamente el km al que le toca el próximo cambio de ese ítem.</p>
+    <div class="field"><label>Vehículo</label><select id="mantPatente"></select></div>
+    <div class="field"><label>Ítem de mantenimiento</label><select id="mantItem"></select></div>
+    <div class="field"><label>Nuevo km del próximo cambio</label><input type="number" id="mantKm"><span id="mantKmHint" class="form-hint" style="margin:4px 0 0;"></span></div>
+    <div class="field"><label>Fecha</label><input type="date" id="mantFecha"></div>
+    <div class="field"><label>Notas (opcional)</label><textarea id="mantNotas" rows="2"></textarea></div>
+    <button class="btn btn-primary btn-block" id="mantSubmit">Guardar</button>
+  </div>
+</div>
+
+<!-- Modal registrar reparación -->
+<div class="modal-backdrop" id="repModalBackdrop">
+  <div class="modal form-modal">
+    <button class="modal-close" data-close-rep>✕</button>
+    <h3>Registrar reparación / acción correctiva</h3>
+    <p class="form-hint">Para roturas o arreglos puntuales, fuera del cronograma de mantenimiento.</p>
+    <div class="field"><label>Vehículo</label><select id="repPatente"></select></div>
+    <div class="field"><label>Fecha</label><input type="date" id="repFecha"></div>
+    <div class="field"><label>Km</label><input type="number" id="repKm"></div>
+    <div class="field"><label>Descripción</label><textarea id="repDescripcion" rows="3" placeholder="Ej: se rompió el amortiguador trasero derecho"></textarea></div>
+    <div class="field"><label>Gravedad</label>
+      <select id="repGravedad"><option value="baja">Baja</option><option value="media" selected>Media</option><option value="alta">Alta</option></select>
+    </div>
+    <button class="btn btn-primary btn-block" id="repSubmit">Guardar</button>
+  </div>
+</div>
+
+<!-- Modal postergar mantenimiento -->
+<div class="modal-backdrop" id="postModalBackdrop">
+  <div class="modal form-modal">
+    <button class="modal-close" data-close-post>✕</button>
+    <h3>Postergar mantenimiento</h3>
+    <p class="form-hint">Suma los km que indiques al próximo cambio (deja de estar vencido), pero queda marcado como "Postergado" con el motivo, para que se sepa que no se hizo realmente.</p>
+    <div class="field"><label>Vehículo</label><select id="postPatente"></select></div>
+    <div class="field"><label>Ítem de mantenimiento</label><select id="postItem"></select></div>
+    <div class="field"><label>¿Cuántos km más querés postergarlo?</label><input type="number" id="postKmExtra" placeholder="Ej: 2000"></div>
+    <div class="field"><label>Motivo</label><textarea id="postMotivo" rows="2" placeholder="Ej: sin turno disponible hasta la semana próxima"></textarea></div>
+    <div class="field"><label>Autorizado por</label><input type="text" id="postAutorizado" placeholder="Ej: R. Gómez (jefe de flota)"></div>
+    <div class="field"><label>Fecha</label><input type="date" id="postFecha"></div>
+    <button class="btn btn-primary btn-block" id="postSubmit">Guardar</button>
+  </div>
+</div>
+
+<!-- Modal catálogo de mantenimientos -->
+<div class="modal-backdrop" id="catalogoModalBackdrop">
+  <div class="modal">
+    <button class="modal-close" data-close-catalogo>✕</button>
+    <h3>Catálogo de mantenimientos</h3>
+    <p class="form-hint">Acá vive la lista de ítems que existen y cada cuántos km se DEBE hacer cada uno. Cuando registrás un mantenimiento como hecho, el dashboard usa este intervalo para sugerirte el próximo km solo. Agregá uno nuevo si te falta algo de la lista.</p>
+
+    <div class="field-row" style="display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
+      <input type="text" id="catNuevoNombre" placeholder="Nombre del ítem nuevo" style="flex:1.6; min-width:160px;">
+      <select id="catNuevoCategoria" style="flex:1; min-width:120px;">
+        <option value="motor">Motor y transmisión</option>
+        <option value="frenos">Frenos</option>
+        <option value="neumaticos">Neumáticos</option>
+        <option value="correas">Correas</option>
+        <option value="otros">Otros</option>
+      </select>
+      <input type="number" id="catNuevoIntervalo" placeholder="Intervalo (km)" style="flex:1; min-width:100px;">
+      <button class="btn btn-primary" id="catNuevoAgregar">+ Agregar</button>
+    </div>
+
+    <div id="catalogoList"></div>
+  </div>
+</div>
+
+<!-- Modal generar informe PDF -->
+<div class="modal-backdrop" id="informeModalBackdrop">
+  <div class="modal form-modal">
+    <button class="modal-close" data-close-informe>✕</button>
+    <h3>Generar informe PDF</h3>
+    <p class="form-hint">Genera un informe detallado por sucursal con todas las reservas del mes seleccionado.</p>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:0 14px;">
+      <div class="field"><label>Mes</label>
+        <select id="informeMes">
+          <option value="todas">Todos los meses</option>
+          <option value="Enero">Enero</option><option value="Febrero">Febrero</option>
+          <option value="Marzo">Marzo</option><option value="Abril">Abril</option>
+          <option value="Mayo">Mayo</option><option value="Junio">Junio</option>
+          <option value="Julio">Julio</option><option value="Agosto">Agosto</option>
+          <option value="Septiembre">Septiembre</option><option value="Octubre">Octubre</option>
+          <option value="Noviembre">Noviembre</option><option value="Diciembre">Diciembre</option>
+        </select>
+      </div>
+      <div class="field"><label>Sucursal</label>
+        <select id="informeSede">
+          <option value="todas">Todas (un PDF por sede)</option>
+          <option value="CBA">Córdoba</option>
+          <option value="BSAS">Buenos Aires</option>
+          <option value="BRC">Bariloche</option>
+          <option value="SALTA">Salta</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="field"><label>Observación general del período</label>
+      <textarea id="informeObservacion" rows="4" placeholder="Ej: En este mes se registró un aumento de reclamos en Córdoba vinculado a la temporada alta…"></textarea>
+    </div>
+    <p class="form-hint">Las reseñas se toman automáticamente de lo que cargaste con "Cargar reseñas del mes".</p>
+    <button class="btn btn-primary btn-block" id="informeSubmit">Generar y descargar PDF</button>
+  </div>
+</div>
+
+<!-- Modal cargar reserva (calendario) -->
+<div class="modal-backdrop" id="reservaModalBackdrop">
+  <div class="modal form-modal">
+    <button class="modal-close" data-close-reserva>✕</button>
+    <h3>Cargar reserva</h3>
+    <p class="form-hint">Se puede cargar con anticipación, antes de que el viaje empiece. Cuando llegue la fecha de vuelta, va a aparecer sola en "Pendientes de cargar" para que digas si tuvo reclamo.</p>
+    <div class="field"><label>Móvil</label>
+      <select id="reservaMovil">
+        <option value="">— elegir —</option>
+        <option value="2">Móvil 2 — AF157QB (Córdoba)</option>
+        <option value="5">Móvil 5 — AE484AX (Córdoba)</option>
+        <option value="6">Móvil 6 — AE945YF (Córdoba)</option>
+        <option value="7">Móvil 7 — AF357LW (Córdoba)</option>
+        <option value="8">Móvil 8 — AD628TU (Bariloche)</option>
+        <option value="9">Móvil 9 — AF357LX (Córdoba)</option>
+        <option value="10">Móvil 10 — AF618FH (Bariloche)</option>
+        <option value="11">Móvil 11 — AF958VT (Córdoba)</option>
+        <option value="12">Móvil 12 — AF958VV (Buenos Aires)</option>
+        <option value="14">Móvil 14 — AF528TK (Buenos Aires)</option>
+        <option value="15">Móvil 15 — AG442DN (Córdoba)</option>
+        <option value="16">Móvil 16 — AF546KQ (Buenos Aires)</option>
+        <option value="17">Móvil 17 — AF840KE (Bariloche)</option>
+        <option value="18">Móvil 18 — AH143YT (Buenos Aires)</option>
+        <option value="19">Móvil 19 — AH499BL (Buenos Aires)</option>
+        <option value="20">Móvil 20 — AH719PO (Córdoba)</option>
+        <option value="21">Móvil 21 — AH719PP (Córdoba)</option>
+        <option value="22">Móvil 22 — AI019SV (Córdoba)</option>
+      </select>
+    </div>
+    <div class="field"><label>N° de reserva</label><input type="text" id="reservaNumero"></div>
+    <div class="field"><label>Sede</label>
+      <select id="reservaSede"><option value="CBA">Córdoba</option><option value="BSAS">Buenos Aires</option><option value="BRC">Bariloche</option><option value="SALTA">Salta</option></select>
+    </div>
+    <div class="field"><label>Cliente (opcional)</label><input type="text" id="reservaCliente"></div>
+    <div class="field"><label>Fecha de salida</label><input type="date" id="reservaFechaInicio"></div>
+    <div class="field"><label>Fecha de vuelta</label><input type="date" id="reservaFechaFin"></div>
+    <button class="btn btn-primary btn-block" id="reservaSubmit">Guardar</button>
+  </div>
+</div>
+
+<!-- Modal cargar reseñas del mes -->
+<div class="modal-backdrop" id="resenasModalBackdrop">
+  <div class="modal form-modal">
+    <button class="modal-close" data-close-resenas>✕</button>
+    <h3 id="resenasModalTitulo">Cargar reseñas del mes</h3>
+    <p class="form-hint">Una fila por mes y sucursal. Si ya existe, se actualiza.</p>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:0 14px;">
+      <div class="field"><label>Mes</label>
+        <select id="resenasMes">
+          <option value="Enero">Enero</option><option value="Febrero">Febrero</option>
+          <option value="Marzo">Marzo</option><option value="Abril">Abril</option>
+          <option value="Mayo">Mayo</option><option value="Junio">Junio</option>
+          <option value="Julio">Julio</option><option value="Agosto">Agosto</option>
+          <option value="Septiembre">Septiembre</option><option value="Octubre">Octubre</option>
+          <option value="Noviembre">Noviembre</option><option value="Diciembre">Diciembre</option>
+        </select>
+      </div>
+      <div class="field"><label>Sucursal</label>
+        <select id="resenasSede">
+          <option value="GENERAL">Todas (general)</option>
+          <option value="CBA">Córdoba</option>
+          <option value="BSAS">Buenos Aires</option>
+          <option value="BRC">Bariloche</option>
+          <option value="SALTA">Salta</option>
+        </select>
+      </div>
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:0 14px;">
+      <div class="field">
+        <label style="color:#2FB67C; font-weight:700;">⭐⭐⭐⭐⭐ Reseñas de 5 estrellas</label>
+        <input type="number" id="resenas5m" min="0" value="0" placeholder="Ej: 3">
+      </div>
+      <div class="field">
+        <label style="color:var(--muted); font-weight:700;">Total reseñas del mes</label>
+        <input type="number" id="resenasTotalm" min="0" value="0" placeholder="Ej: 10">
+      </div>
+    </div>
+    <div class="field"><label>Plataforma / Fuente</label>
+      <select id="resenasFuente">
+        <option value="Google Maps">Google Maps</option>
+        <option value="Booking">Booking</option>
+        <option value="Airbnb">Airbnb</option>
+        <option value="TripAdvisor">TripAdvisor</option>
+        <option value="Otra">Otra</option>
+      </select>
+    </div>
+    <button class="btn btn-primary btn-block" id="resenasSubmit">Guardar</button>
+  </div>
+</div>
+
+<!-- Modal cargar reclamo -->
+<div class="modal-backdrop" id="recModalBackdrop">
+  <div class="modal form-modal">
+    <button class="modal-close" data-close-rec>✕</button>
+    <h3 id="recModalTitulo">Cargar reporte de reserva</h3>
+    <p class="form-hint">Una fila por reserva. Si ya existe el mismo móvil + N° de reserva, se actualiza.</p>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:0 14px;">
+      <div class="field"><label>Móvil</label>
+        <select id="recMovil">
+          <option value="">— elegir —</option>
+          <option value="2">Móvil 2 — AF157QB (Córdoba)</option>
+          <option value="5">Móvil 5 — AE484AX (Córdoba)</option>
+          <option value="6">Móvil 6 — AE945YF (Córdoba)</option>
+          <option value="7">Móvil 7 — AF357LW (Córdoba)</option>
+          <option value="8">Móvil 8 — AD628TU (Bariloche)</option>
+          <option value="9">Móvil 9 — AF357LX (Córdoba)</option>
+          <option value="10">Móvil 10 — AF618FH (Bariloche)</option>
+          <option value="11">Móvil 11 — AF958VT (Córdoba)</option>
+          <option value="12">Móvil 12 — AF958VV (Buenos Aires)</option>
+          <option value="14">Móvil 14 — AF528TK (Buenos Aires)</option>
+          <option value="15">Móvil 15 — AG442DN (Córdoba)</option>
+          <option value="16">Móvil 16 — AF546KQ (Buenos Aires)</option>
+          <option value="17">Móvil 17 — AF840KE (Bariloche)</option>
+          <option value="18">Móvil 18 — AH143YT (Buenos Aires)</option>
+          <option value="19">Móvil 19 — AH499BL (Buenos Aires)</option>
+          <option value="20">Móvil 20 — AH719PO (Córdoba)</option>
+          <option value="21">Móvil 21 — AH719PP (Córdoba)</option>
+          <option value="22">Móvil 22 — AI019SV (Córdoba)</option>
+        </select>
+      </div>
+      <div class="field"><label>N° de reserva</label><input type="text" id="recNumeroReserva"></div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:0 14px;">
+      <div class="field"><label>Sede</label>
+        <select id="recSede">
+          <option value="CBA">Córdoba</option>
+          <option value="BSAS">Buenos Aires</option>
+          <option value="BRC">Bariloche</option>
+          <option value="SALTA">Salta</option>
+        </select>
+      </div>
+      <div class="field"><label>Mes de la reserva</label>
+        <select id="recMesReserva">
+          <option value="Enero">Enero</option>
+          <option value="Febrero">Febrero</option>
+          <option value="Marzo">Marzo</option>
+          <option value="Abril">Abril</option>
+          <option value="Mayo">Mayo</option>
+          <option value="Junio">Junio</option>
+          <option value="Julio">Julio</option>
+          <option value="Agosto">Agosto</option>
+          <option value="Septiembre">Septiembre</option>
+          <option value="Octubre">Octubre</option>
+          <option value="Noviembre">Noviembre</option>
+          <option value="Diciembre">Diciembre</option>
+        </select>
+      </div>
+      <div class="field"><label>Tipo</label>
+        <select id="recTipo">
+          <option value="SIN_NOVEDAD">Sin novedad</option>
+          <option value="OBSERVACION">Observación</option>
+          <option value="RECLAMO">Reclamo</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="field"><label>Categoría</label>
+      <select id="recCategoriaSelect">
+        <option value="">— elegir categoría —</option>
+        <option value="Agua/Sanitario">Agua / Sanitario</option>
+        <option value="Eléctrico">Eléctrico</option>
+        <option value="Mecánica">Mecánica</option>
+        <option value="Carpintería/Muebles">Carpintería / Muebles</option>
+        <option value="Gas/Calefacción">Gas / Calefacción</option>
+        <option value="Climatización/AC">Climatización / AC</option>
+        <option value="Limpieza/Higiene">Limpieza / Higiene</option>
+        <option value="Cubiertas/Ruedas">Cubiertas / Ruedas</option>
+        <option value="Documentación">Documentación</option>
+        <option value="Comunicación/App">Comunicación / App</option>
+        <option value="Otro">Otro (escribir abajo)</option>
+      </select>
+      <input type="text" id="recCategoria" placeholder="Especificá la categoría si elegiste Otro, o dejalo vacío" style="margin-top:6px;">
+    </div>
+
+    <div class="field"><label>Detalle del reclamo / observación</label>
+      <textarea id="recDetalle" rows="4" placeholder="Describí qué pasó: qué reportó el cliente, qué encontró el inspector, cómo quedó resuelto (si aplica)…"></textarea>
+    </div>
+
+    <button class="btn btn-primary btn-block" id="recSubmit">Guardar</button>
+  </div>
+</div>
+
+<!-- Modal conectar datos -->
+<div class="modal-backdrop" id="infoModalBackdrop">
+  <div class="modal info-modal">
+    <button class="modal-close" data-close-info>✕</button>
+    <h3>Conectar tus datos reales</h3>
+    <p>Hay dos partes: <strong>lectura</strong> (traer tus datos de Sheets) y <strong>escritura</strong> (guardar lo que registrás desde los botones).</p>
+
+    <h4>1) Lectura — tus hojas de Sheets</h4>
+    <ol>
+      <li>Compartí cada hoja (inspecciones, mantenimiento) como <strong>"Cualquiera con el enlace — Lector"</strong>.</li>
+      <li>Copiá el ID de cada una desde la URL, entre <code>/d/</code> y <code>/edit</code>.</li>
+      <li>Pegalos en el bloque <strong>CONFIG.SHEETS</strong> al inicio del <code>&lt;script&gt;</code>, junto con el nombre de cada pestaña.</li>
+      <li>Revisá que <strong>CONFIG.COLUMNS</strong> coincida con tus headers reales.</li>
+      <li>Cambiá <strong>USE_MOCK_DATA</strong> a <code>false</code>.</li>
+    </ol>
+
+    <h4>2) Escritura — guardar mantenimientos, reparaciones y neumáticos</h4>
+    <p>Esto necesita un pequeño backend gratuito (Google Apps Script). Te lo dejo en el archivo <strong>registro-acciones-api.gs</strong>: lo pegás en Apps Script, lo "implementás" como aplicación web, y la URL que te da va en <strong>CONFIG.API_URL</strong>.</p>
+    <pre>const CONFIG = {
+  USE_MOCK_DATA: false,
+  API_URL: "https://script.google.com/macros/s/AKfycb.../exec",
+  SHEETS: { inspecciones: {...}, mantenimiento: {...} },
+  ...
+};</pre>
+    <p>Si dejás <code>API_URL</code> vacío, los botones siguen funcionando pero solo localmente (no se guarda para el resto del equipo).</p>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+/* =========================================================================
+   CONFIGURACIÓN
+   ========================================================================= */
+const CONFIG = {
+  USE_MOCK_DATA: false,
+  API_URL: "", // URL del Apps Script Web App (ver registro-acciones-api.gs)
+
+  SHEETS: {
+    inspecciones:  { id: "1YzlQQbzxtxnxxSvt74f1T4obMGNpZOxpnTcCBKlVZgc", sheetName: "" }, // sheetName vacío = usa la primera pestaña (gid=0)
+    fotosUrls:     { id: "1YzlQQbzxtxnxxSvt74f1T4obMGNpZOxpnTcCBKlVZgc", sheetName: "FotosLinks" }, // nombre nuevo para evitar cache de Google
+    mantenimiento: { id: "17619ZhduzpgC0mOhb9Nzyo4OSlhLudYeut1ysda0I-4", sheetName: "" }, // sheetName vacío = primera pestaña
+    reparaciones:  { id: "", sheetName: "Reparaciones" }, // opcional, se va a crear sola al primer registro
+    neumaticos:    { id: "", sheetName: "Neumaticos" },   // opcional, idem
+    postergaciones:{ id: "", sheetName: "Postergaciones" }, // opcional, idem
+    salud:         { id: "", sheetName: "Salud" }, // opcional, idem
+    catalogo:      { id: "", sheetName: "Catalogo_Mantenimiento" }, // opcional, idem
+    reclamos:      { id: "12k2om9MjwpfB8LzsT1q2eacnfBxI1ygQ", sheetName: "Reclamos_Det", gid: 1166067787 },
+    noConformidades: { id: "", sheetName: "" },
+    odooServicios: { id: "17619ZhduzpgC0mOhb9Nzyo4OSlhLudYeut1ysda0I-4", sheetName: "OdooServicios" }, // se crea sola cuando corre el script
+    calendarioReservas: { id: "", sheetName: "" }, // la va a llenar el robot de sincronización (cuando lo armemos)
+    calendarioEstado: { id: "", sheetName: "" } // 1 fila que el robot actualiza cada corrida: UltimaCorrida / Exito / Mensaje / ReservasEncontradas
+  },
+
+  COLUMNS: {
+    inspecciones: {
+      idInspeccion:"ID_inspeccion",
+      movil:"numero_de_movil", sede:"sede", km:"km_actual", fecha:"fecha_inspeccion", inspector:"nombre_usuario",
+      tipoOperacion:"tipo_operacion", numeroReserva:"numero_reserva"
+      // Las fotos NO se leen de esta hoja — viven en una pestaña separada (Fotos_URLs)
+      // para no tocar nunca la estructura que usa AppSheet. Se unen por ID_inspeccion.
+    },
+    fotosUrls: {
+      idInspeccion:"ID_inspeccion",
+      fotoFrente:"foto_frente_URL", fotoTrasera:"foto_trasero_URL",
+      fotoLateralIzq:"foto_lateral_izquierdo_URL", fotoLateralDer:"foto_lateral_derecho_URL"
+    },
+    mantenimiento: { patente:"Patente", item:"Item", proximoKm:"Proximo_Km", vtoItv:"VTO_ITV" },
+    reparaciones: { patente:"Patente", fecha:"Fecha", km:"Km", descripcion:"Descripcion", gravedad:"Gravedad" },
+    neumaticos: { patente:"Patente", posicion:"Posicion", mm:"Mm", zona:"Zona" },
+    salud: { patente:"Patente", tipo:"Tipo", estado:"Estado" },
+    catalogo: { item:"Item", intervaloKm:"IntervaloKm", categoria:"Categoria" },
+    reclamos: { mes:"Mes", movil:"Movil", numeroReserva:"NumeroReserva", sede:"Sede", tipo:"Tipo", gravedad:"Gravedad", categoria:"Categoria", detalle:"Detalle" },
+    noConformidades: { tipo:"Tipo", movil:"Movil", problema:"Problema", categoria:"Categoria" },
+    calendarioReservas: { movil:"Movil", numeroReserva:"NumeroReserva", fechaInicio:"FechaInicio", fechaFin:"FechaFin", sede:"Sede", cliente:"Cliente", estado:"Estado" },
+    calendarioEstado: { ultimaCorrida:"UltimaCorrida", exito:"Exito", mensaje:"Mensaje", reservasEncontradas:"ReservasEncontradas" },
+    postergaciones: { patente:"Patente", item:"Item", motivo:"Motivo", autorizadoPor:"AutorizadoPor", fecha:"Fecha" }
+  },
+
+  AMBER_MARGIN_KM: 1500,
+  ITV_AMBER_DAYS: 60,
+  NEUMATICO_MM_ROJO: 1.6,
+  NEUMATICO_MM_AMBER: 3,
+  STALE_INSPECTION_DAYS: 15,
+  AUTO_REFRESH_MINUTES: 5
+};
+
+/* =========================================================================
+   Lectura de Google Sheets vía endpoint público (gviz)
+   ========================================================================= */
+function gvizUrl(sheetId, sheetName){
+  const sheetParam = sheetName ? `&sheet=${encodeURIComponent(sheetName)}` : `&gid=0`;
+  return `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:json${sheetParam}&_=${Date.now()}`;
+}
+function parseGvizDate(v){
+  if(v == null) return null;
+  if(typeof v === "string" && v.startsWith("Date(")){
+    const p = v.replace("Date(","").replace(")","").split(",").map(Number);
+    return new Date(p[0], p[1], p[2]);
+  }
+  // Fechas como texto "DD/MM/YYYY" (así las escribe AppSheet) — el Date() genérico
+  // de JS las confunde con el formato de EEUU (MM/DD/YYYY) y da fechas mal o inválidas.
+  if(typeof v === "string"){
+    const m = v.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if(m){
+      const dia = Number(m[1]), mes = Number(m[2]), anio = Number(m[3]);
+      const d = new Date(anio, mes-1, dia);
+      return isNaN(d.getTime()) ? null : d;
+    }
+  }
+  const d = new Date(v);
+  return isNaN(d.getTime()) ? null : d;
+}
+async function fetchSheetRows(sheetId, sheetName){
+  const res = await fetch(gvizUrl(sheetId, sheetName), { cache: "no-store" });
+  const text = await res.text();
+  const json = JSON.parse(text.substring(text.indexOf("{"), text.lastIndexOf("}") + 1));
+  let cols = json.table.cols.map(c => (c.label || c.id).trim());
+  let rows = json.table.rows;
+
+  // A veces Google no detecta que la fila 1 son encabezados, y devuelve columnas
+  // genéricas "A","B","C"... En ese caso, tomamos la primera fila de datos como
+  // encabezado real y la sacamos de los resultados.
+  const sinEncabezadoDetectado = json.table.cols.every((c,i) => (c.label||c.id) === c.id);
+  if(sinEncabezadoDetectado && rows.length){
+    cols = json.table.cols.map((c,i) => {
+      const cell = rows[0].c[i];
+      return ((cell && cell.v != null) ? String(cell.v) : c.id).trim();
+    });
+    rows = rows.slice(1);
+  }
+
+  return rows.map(r => {
+    const obj = {};
+    cols.forEach((c, i) => { const cell = r.c[i]; obj[c] = cell ? (cell.f ?? cell.v) : null; });
+    return obj;
+  });
+}
+
+// Lectura de Fotos_URLs via CSV export — completamente distinto a gviz,
+// sin el problema de cache que tiene la API de Google Visualization.
+function parseCSVLine(line) {
+  const cells = [];
+  let inQuote = false, current = '';
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === '"') {
+      if (inQuote && line[i+1] === '"') { current += '"'; i++; }
+      else inQuote = !inQuote;
+    } else if (c === ',' && !inQuote) {
+      cells.push(current); current = '';
+    } else { current += c; }
+  }
+  cells.push(current);
+  return cells;
+}
+
+async function fetchFotosUrlsSheet(sheetId, sheetName){
+  // Usamos el gid numérico de la hoja FotosLinks para que el export CSV
+  // apunte exactamente a ella, sin depender del nombre (que Google ignoraba).
+  const gid = 483985835;
+  const url = `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${gid}&_=${Date.now()}`;
+  const res = await fetch(url, { cache: "no-store" });
+  if(!res.ok) throw new Error(`CSV export error: ${res.status}`);
+  const text = await res.text();
+  const lines = text.trim().split('\n').filter(l => l.trim());
+  if(lines.length < 2) return [];
+  return lines.slice(1).map(l => {
+    const c = parseCSVLine(l);
+    return {
+      idInspeccion:   (c[0]||'').trim(),
+      fotoFrente:     (c[1]||'').trim() || null,
+      fotoTrasera:    (c[2]||'').trim() || null,
+      fotoLateralIzq: (c[3]||'').trim() || null,
+      fotoLateralDer: (c[4]||'').trim() || null
+    };
+  }).filter(r => r.idInspeccion && r.idInspeccion !== 'ID_inspeccion');
+}
+
+// La hoja de Inspecciones de AppSheet identifica vehículos por "numero_de_movil",
+// no por patente. Esta tabla los traduce. Si aparece un móvil nuevo que no esté
+// acá, avisame el número y la patente para agregarlo.
+const MOVIL_A_PATENTE = {
+  2:"AF157QB", 5:"AE484AX", 6:"AE945YF", 7:"AF357LW", 8:"AD628TU", 9:"AF357LX",
+  10:"AF618FH", 11:"AF958VT", 12:"AF958VV", 14:"AF528TK", 15:"AG442DN", 16:"AF546KQ",
+  17:"AF840KE", 18:"AH143YT", 19:"AH499BL", 20:"AH719PO", 21:"AH719PP", 22:"AI019SV"
+};
+
+// Historial de roturas embebido (de la hoja "Estudio por roturas")
+// Al conectar la hoja real en CONFIG.SHEETS.historialRoturas, se sobreescribe automáticamente.
+const HISTORIAL_ROTURAS_EMBED = [
+  {movil:2,  km:80000,  trabajo:"Correas"}, {movil:2,  km:120000, trabajo:"Cubiertas"}, {movil:2,  km:165000, trabajo:"Correas"},
+  {movil:5,  km:100000, trabajo:"Embrague"}, {movil:5,  km:180000, trabajo:"Vigía"}, {movil:5,  km:190000, trabajo:"Embrague"},
+  {movil:5,  km:200000, trabajo:"Filtro de partículas"}, {movil:5, km:240000, trabajo:"Elásticos"}, {movil:5, km:245000, trabajo:"Correas"},
+  {movil:7,  km:80000,  trabajo:"Embrague"}, {movil:7,  km:100000, trabajo:"Palier"}, {movil:7, km:135000, trabajo:"Inyectores"},
+  {movil:7,  km:195000, trabajo:"Embrague"}, {movil:7, km:210000, trabajo:"Caja de cambios"},
+  {movil:8,  km:100000, trabajo:"Caja de cambios"}, {movil:8, km:110000, trabajo:"Cubiertas"}, {movil:8, km:150000, trabajo:"Embrague"},
+  {movil:8,  km:155000, trabajo:"Caja de cambios"}, {movil:8, km:160000, trabajo:"Cubiertas"},
+  {movil:9,  km:100000, trabajo:"Vigía"}, {movil:9, km:105000, trabajo:"Frenos"}, {movil:9, km:130000, trabajo:"Cubiertas"},
+  {movil:9,  km:155000, trabajo:"Frenos"}, {movil:9, km:160000, trabajo:"Elásticos"}, {movil:9, km:165000, trabajo:"Inyectores"},
+  {movil:9,  km:205000, trabajo:"Palier der / Rulemán izq"}, {movil:9, km:215000, trabajo:"Inyectores"},
+  {movil:9,  km:220000, trabajo:"Rulemán der"}, {movil:9, km:225000, trabajo:"Palier izq"},
+  {movil:10, km:95000,  trabajo:"Cubiertas"}, {movil:10, km:100000, trabajo:"Filtro de partículas"},
+  {movil:10, km:105000, trabajo:"Embrague"}, {movil:10, km:130000, trabajo:"Cubiertas"},
+  {movil:11, km:95000,  trabajo:"Correas"}, {movil:11, km:100000, trabajo:"Cubiertas"}, {movil:11, km:105000, trabajo:"Inyectores"},
+  {movil:11, km:110000, trabajo:"Vigía"}, {movil:11, km:120000, trabajo:"Elásticos"}, {movil:11, km:135000, trabajo:"Inyectores"},
+  {movil:11, km:150000, trabajo:"Elásticos"},
+  {movil:12, km:50000,  trabajo:"Cubiertas"}, {movil:12, km:115000, trabajo:"Palier"}, {movil:12, km:120000, trabajo:"Elásticos"},
+  {movil:12, km:145000, trabajo:"Elásticos"},
+  {movil:14, km:60000,  trabajo:"Cubiertas"}, {movil:14, km:90000, trabajo:"Cubiertas"}, {movil:14, km:100000, trabajo:"Correas"},
+  {movil:15, km:80000,  trabajo:"Cubiertas"}, {movil:15, km:90000, trabajo:"Elásticos"}, {movil:15, km:100000, trabajo:"Correas"},
+  {movil:15, km:130000, trabajo:"Turbo"},
+  {movil:16, km:55000,  trabajo:"Cubiertas"}, {movil:16, km:80000, trabajo:"Elásticos"},
+  {movil:17, km:30000,  trabajo:"Cubiertas"},
+  {movil:18, km:20000,  trabajo:"Inyectores"},
+  {movil:20, km:10000,  trabajo:"Motor"},
+];
+
+// Esta es la misma zona/sucursal que ya conocemos por el Excel de mantenimiento
+// (movil -> zona). La usamos hasta que conectemos una hoja de Mantenimiento en vivo.
+const MOVIL_A_ZONA = {
+  2:"Córdoba", 5:"Córdoba", 6:"Córdoba", 7:"Córdoba", 8:"Bariloche", 9:"Córdoba",
+  10:"Bariloche", 11:"Córdoba", 12:"Buenos Aires", 14:"Buenos Aires", 15:"Córdoba",
+  16:"Buenos Aires", 17:"Bariloche", 18:"Buenos Aires", 19:"Buenos Aires", 20:"Córdoba",
+  21:"Córdoba", 22:"Córdoba"
+};
+
+async function loadRealData(){
+  const C = CONFIG.COLUMNS;
+  const insp = await fetchSheetRows(CONFIG.SHEETS.inspecciones.id, CONFIG.SHEETS.inspecciones.sheetName);
+  console.log("DIAGNÓSTICO Inspecciones — filas leídas:", insp.length);
+  console.log("DIAGNÓSTICO Inspecciones — columnas:", insp.length ? JSON.stringify(Object.keys(insp[0])) : "(sin filas)");
+  console.log("DIAGNÓSTICO Inspecciones — primera fila:", insp.length ? JSON.stringify(insp[0]) : "(sin filas)");
+  console.log("DIAGNÓSTICO Inspecciones — valor crudo de numero_de_movil en las primeras 5 filas:", JSON.stringify(insp.slice(0,5).map(r => r[CONFIG.COLUMNS.inspecciones.movil])));
+
+  const movilesSinMapear = new Set();
+  const inspecciones = insp.map(r => {
+    const movil = Number(r[C.inspecciones.movil]);
+    const patente = MOVIL_A_PATENTE[movil];
+    if(!patente) movilesSinMapear.add(movil);
+    return {
+      movil, patente, idInspeccion: r[C.inspecciones.idInspeccion], modelo:null, zona: MOVIL_A_ZONA[movil] || null, sedeInspeccion: r[C.inspecciones.sede],
+      km: Number(r[C.inspecciones.km]) || 0, fecha: parseGvizDate(r[C.inspecciones.fecha]),
+      inspector: r[C.inspecciones.inspector],
+      tipoOperacion: r[C.inspecciones.tipoOperacion] || null,
+      numeroReserva: r[C.inspecciones.numeroReserva] != null ? String(r[C.inspecciones.numeroReserva]).trim() : null,
+      fotos: { frente:null, trasera:null, lateralIzq:null, lateralDer:null } // se completan abajo, uniendo con Fotos_URLs
+    };
+  }).filter(insp => insp.patente); // las que no tienen móvil mapeado se descartan acá (quedan en movilesSinMapear)
+
+  // Las fotos viven en una pestaña separada (no en la que usa AppSheet) — se unen por ID_inspeccion.
+  try{
+    if(CONFIG.SHEETS.fotosUrls.id){
+      const fu = await fetchFotosUrlsSheet(CONFIG.SHEETS.fotosUrls.id, CONFIG.SHEETS.fotosUrls.sheetName);
+      console.log("DIAGNÓSTICO Fotos_URLs — filas leídas:", fu.length);
+      console.log("DIAGNÓSTICO Fotos_URLs — primera fila:", fu.length ? JSON.stringify(fu[0]) : "(sin filas — ¿corriste actualizarFotosURL?)");
+      const porId = {};
+      fu.forEach(r => { porId[r.idInspeccion] = r; });
+      let matcheadas = 0;
+      inspecciones.forEach(insp => {
+        const r = porId[insp.idInspeccion];
+        if(r){
+          matcheadas++;
+          insp.fotos = { frente:r.fotoFrente||null, trasera:r.fotoTrasera||null, lateralIzq:r.fotoLateralIzq||null, lateralDer:r.fotoLateralDer||null };
+        }
+      });
+      console.log("DIAGNÓSTICO Fotos_URLs — inspecciones con foto encontrada:", matcheadas, "de", inspecciones.length);
+    } else {
+      console.log("DIAGNÓSTICO Fotos_URLs — CONFIG.SHEETS.fotosUrls.id está vacío, no se intentó leer.");
+    }
+  }catch(e){ console.warn("Todavía no hay hoja de Fotos_URLs legible (o no se generó ninguna fila todavía):", e); }
+
+  if(movilesSinMapear.size) console.warn("Móviles en Inspecciones sin patente asociada (revisar MOVIL_A_PATENTE):", JSON.stringify([...movilesSinMapear]));
+
+  // Mantenimiento todavía puede no estar conectado (no tenemos esa hoja en vivo): si falla,
+  // seguimos igual con km/zona/fotos en vivo, y mantenimiento queda vacío hasta conectarlo.
+  let mantenimiento = [];
+  try{
+    if(CONFIG.SHEETS.mantenimiento.id && CONFIG.SHEETS.mantenimiento.id !== "TU_ID_DE_SHEET_AQUI"){
+      const mant = await fetchSheetRows(CONFIG.SHEETS.mantenimiento.id, CONFIG.SHEETS.mantenimiento.sheetName);
+      mantenimiento = mant.map(r => ({
+        patente: r[C.mantenimiento.patente], item: r[C.mantenimiento.item],
+        patente: r[C.mantenimiento.patente], item: r[C.mantenimiento.item],
+        proximoKm: r[C.mantenimiento.proximoKm]===""||r[C.mantenimiento.proximoKm]==null ? null : Number(r[C.mantenimiento.proximoKm]),
+        vtoItv: r[C.mantenimiento.vtoItv] || null
+      }));
+    }
+  }catch(e){ console.warn("Todavía no hay hoja de Mantenimiento conectada — sigo solo con inspecciones:", e); }
+
+  let reparaciones = [];
+  try{
+    if(CONFIG.SHEETS.reparaciones.id){
+      const rep = await fetchSheetRows(CONFIG.SHEETS.reparaciones.id, CONFIG.SHEETS.reparaciones.sheetName);
+      reparaciones = rep.map(r => ({
+        patente:r[C.reparaciones.patente], fecha:parseGvizDate(r[C.reparaciones.fecha]),
+        km:Number(r[C.reparaciones.km])||0, descripcion:r[C.reparaciones.descripcion],
+        gravedad:(r[C.reparaciones.gravedad]||"media").toLowerCase()
+      }));
+    }
+  }catch(e){ console.warn("Todavía no hay hoja de Reparaciones legible:", e); }
+
+  let neumaticos = [];
+  try{
+    if(CONFIG.SHEETS.neumaticos.id){
+      const neu = await fetchSheetRows(CONFIG.SHEETS.neumaticos.id, CONFIG.SHEETS.neumaticos.sheetName);
+      neumaticos = neu.map(r => ({ patente:r[C.neumaticos.patente], posicion:r[C.neumaticos.posicion], mm: r[C.neumaticos.mm]===""||r[C.neumaticos.mm]==null ? null : Number(r[C.neumaticos.mm]), zona:r[C.neumaticos.zona]||null }));
+    }
+  }catch(e){ console.warn("Todavía no hay hoja de Neumaticos legible:", e); }
+
+  let salud = [];
+  try{
+    if(CONFIG.SHEETS.salud.id){
+      const sal = await fetchSheetRows(CONFIG.SHEETS.salud.id, CONFIG.SHEETS.salud.sheetName);
+      salud = sal.map(r => ({ patente:r[C.salud.patente], tipo:r[C.salud.tipo], estado:r[C.salud.estado] }));
+    }
+  }catch(e){ console.warn("Todavía no hay hoja de Salud legible:", e); }
+
+  let catalogo = CATALOGO_DEFAULT.map(c => ({...c})); // punto de partida; se reemplaza si conectás tu propia hoja
+  try{
+    if(CONFIG.SHEETS.catalogo.id){
+      const cat = await fetchSheetRows(CONFIG.SHEETS.catalogo.id, CONFIG.SHEETS.catalogo.sheetName);
+      catalogo = cat.map(r => ({ item:r[C.catalogo.item], intervaloKm:Number(r[C.catalogo.intervaloKm])||0, categoria:r[C.catalogo.categoria]||"otros" }));
+    }
+  }catch(e){ console.warn("Todavía no hay hoja de Catalogo_Mantenimiento legible:", e); }
+
+  let postergaciones = [];
+  try{
+    if(CONFIG.SHEETS.postergaciones.id){
+      const pos = await fetchSheetRows(CONFIG.SHEETS.postergaciones.id, CONFIG.SHEETS.postergaciones.sheetName);
+      postergaciones = pos.map(r => ({
+        patente:r[C.postergaciones.patente], item:r[C.postergaciones.item], motivo:r[C.postergaciones.motivo],
+        autorizadoPor:r[C.postergaciones.autorizadoPor], fecha:parseGvizDate(r[C.postergaciones.fecha])
+      }));
+    }
+  }catch(e){ console.warn("Todavía no hay hoja de Postergaciones legible:", e); }
+
+  let reclamos = [];
+  try{
+    if(CONFIG.SHEETS.reclamos.id){
+      const gidRec = CONFIG.SHEETS.reclamos.gid;
+      const urlRec = `https://docs.google.com/spreadsheets/d/${CONFIG.SHEETS.reclamos.id}/export?format=csv&gid=${gidRec}&_=${Date.now()}`;
+      const resRec = await fetch(urlRec, { cache:"no-store" });
+      const textRec = await resRec.text();
+      const linesRec = textRec.trim().split('\n').filter(l=>l.trim());
+      // Fila 0 = encabezados, desde fila 1 = datos
+      // Columnas: Mes,Movil,NumeroReserva,Sede,Tipo,Gravedad,Categoria,Detalle
+      // Retrocompat: datos viejos tienen Reclamo=SI/NO en col 4, mapeamos a tipo
+      reclamos = linesRec.slice(1).map(l => {
+        const c = parseCSVLine(l);
+        // Detectar formato viejo (col4 = SI/NO) vs nuevo (col4 = RECLAMO/CONSULTA/SIN_NOVEDAD)
+        // Columnas CSV: Mes(0), Movil(1), NumeroReserva(2), Sede(3), Tipo/Reclamo(4), Gravedad/Categoria(5), Categoria/Detalle(6), Detalle(7)
+        const col4 = (c[4]||'').trim().toUpperCase();
+        let tipo, categoria, detalle;
+        if(col4 === 'SI'){
+          // Formato viejo: SI/NO en col4, Categoria en col5, Detalle en col6
+          tipo = 'RECLAMO'; categoria = (c[5]||'').trim(); detalle = (c[6]||'').trim();
+        } else if(col4 === 'NO'){
+          tipo = 'SIN_NOVEDAD'; categoria = (c[5]||'').trim(); detalle = (c[6]||'').trim();
+        } else {
+          // Formato nuevo: RECLAMO/OBSERVACION/SIN_NOVEDAD en col4, Categoria en col5, Detalle en col6
+          tipo = col4 || 'SIN_NOVEDAD'; categoria = (c[5]||'').trim(); detalle = (c[6]||'').trim();
+        }
+        const reclamo = tipo === 'RECLAMO' ? 'SI' : 'NO';
+        return {
+          mes:(c[0]||'').trim(), movil:Number(c[1])||null, numeroReserva:(c[2]||'').trim(),
+          sede:(c[3]||'').trim().toUpperCase(), tipo, reclamo, categoria, detalle
+        };
+      }).filter(r => r.mes || r.numeroReserva);
+      console.log("Reclamos cargados:", reclamos.length);
+    }
+  }catch(e){ console.warn("Todavía no hay hoja de Reclamos legible:", e); }
+
+  let noConformidades = [];
+  try{
+    if(CONFIG.SHEETS.noConformidades.id){
+      const nc = await fetchSheetRows(CONFIG.SHEETS.noConformidades.id, CONFIG.SHEETS.noConformidades.sheetName);
+      noConformidades = nc.map(r => ({
+        tipo:r[C.noConformidades.tipo], movil:Number(r[C.noConformidades.movil])||null,
+        problema:r[C.noConformidades.problema]||"", categoria:r[C.noConformidades.categoria]||"Otros"
+      }));
+    }
+  }catch(e){ console.warn("Todavía no hay hoja de NoConformidades legible:", e); }
+
+  let calendarioReservas = [];
+  try{
+    if(CONFIG.SHEETS.calendarioReservas.id){
+      const cr = await fetchSheetRows(CONFIG.SHEETS.calendarioReservas.id, CONFIG.SHEETS.calendarioReservas.sheetName);
+      calendarioReservas = cr.map(r => ({
+        movil:Number(r[C.calendarioReservas.movil])||null, numeroReserva:String(r[C.calendarioReservas.numeroReserva]??"").trim(),
+        fechaInicio:parseGvizDate(r[C.calendarioReservas.fechaInicio]), fechaFin:parseGvizDate(r[C.calendarioReservas.fechaFin]),
+        sede:r[C.calendarioReservas.sede], cliente:r[C.calendarioReservas.cliente], estado:r[C.calendarioReservas.estado]
+      }));
+    }
+  }catch(e){ console.warn("Todavía no hay hoja de CalendarioReservas legible:", e); }
+
+  let calendarioEstado = null;
+  try{
+    if(CONFIG.SHEETS.calendarioEstado.id){
+      const ce = await fetchSheetRows(CONFIG.SHEETS.calendarioEstado.id, CONFIG.SHEETS.calendarioEstado.sheetName);
+      if(ce[0]) calendarioEstado = {
+        ultimaCorrida: parseGvizDate(ce[0][C.calendarioEstado.ultimaCorrida]),
+        exito: String(ce[0][C.calendarioEstado.exito]).toUpperCase()==="TRUE" || String(ce[0][C.calendarioEstado.exito]).toUpperCase()==="SI",
+        mensaje: ce[0][C.calendarioEstado.mensaje]||"",
+        reservasEncontradas: Number(ce[0][C.calendarioEstado.reservasEncontradas])||0
+      };
+    }
+  }catch(e){ console.warn("Todavía no hay hoja de CalendarioEstado legible:", e); }
+
+  let odooServicios = [];
+  try{
+    if(CONFIG.SHEETS.odooServicios.id){
+      const oo = await fetchSheetRows(CONFIG.SHEETS.odooServicios.id, CONFIG.SHEETS.odooServicios.sheetName);
+      odooServicios = oo.map(r => ({
+        movil: Number(r["Movil"])||null,
+        fecha: parseGvizDate(r["Fecha"]),
+        descripcion: r["Descripcion"]||"",
+        tipoServicio: r["TipoServicio"]||"",
+        km: Number(r["KM"])||0,
+        costo: Number(r["Costo"])||0,
+        estado: r["Estado"]||""
+      })).filter(r => r.movil);
+      console.log("Servicios Odoo cargados:", odooServicios.length);
+    }
+  }catch(e){ console.warn("Todavía no hay hoja OdooServicios legible (corré sincronizarOdooServicios primero):", e); }
+
+  return { inspecciones, mantenimiento, reparaciones, neumaticos, salud, catalogo, postergaciones, reclamos, noConformidades, calendarioReservas, calendarioEstado,
+    historialRoturas: HISTORIAL_ROTURAS_EMBED, odooServicios };
+}
+
+/* =========================================================================
+   Datos de ejemplo
+   ========================================================================= */
+// Catálogo editable: cada cuántos km se DEBE hacer cada cosa, y en qué bloque aparece.
+// Estos intervalos son valores de referencia — ajustalos desde "Catálogo de mantenimientos"
+// en la barra lateral para que coincidan con tu plan real. Cuando registrás un mantenimiento
+// como hecho, el dashboard usa este número para sugerir el próximo km automáticamente.
+// Se usa como catálogo inicial tanto en modo demo como en modo en vivo (hasta que conectes
+// una hoja de Catalogo_Mantenimiento real).
+const CATALOGO_DEFAULT = [
+  { item:"Embrague",                       intervaloKm:200000, categoria:"motor" },
+  { item:"Bombín Embrague",                intervaloKm:100000, categoria:"motor" },
+  { item:"Lubricentro",                    intervaloKm:10000,  categoria:"motor" },
+  { item:"Rotación de cubiertas",          intervaloKm:10000,  categoria:"neumaticos" },
+  { item:"Cubiertas delanteras",           intervaloKm:50000,  categoria:"neumaticos" },
+  { item:"Cubiertas traseras",             intervaloKm:50000,  categoria:"neumaticos" },
+  { item:"Correas",                        intervaloKm:60000,  categoria:"correas" },
+  { item:"Correa Dentada",                 intervaloKm:90000,  categoria:"correas" },
+  { item:"Pastillas de frenos delanteras", intervaloKm:30000,  categoria:"frenos" },
+  { item:"Pastillas de frenos traseras",   intervaloKm:40000,  categoria:"frenos" },
+  { item:"Rulemán/palier",                 intervaloKm:80000,  categoria:"otros" },
+  { item:"TPM",                            intervaloKm:50000,  categoria:"otros" }
+];
+
+function buildMockData(){
+  const today = new Date("2026-06-26");
+
+  // Los 12 ítems de mantenimiento que SÍ son "vencimiento a futuro" en tu Excel.
+  // "Alineación y balanceo" y "Revisar Elásticos" se sacaron de esta lista: en tu Excel
+  // esas dos columnas guardan el último km en que se hicieron, no un vencimiento futuro
+  // (por eso antes marcaban casi todo en rojo) — ahora son registros informativos / chequeo manual.
+  const ITEMS_MANTENIMIENTO = [
+    "Embrague", "Bombín Embrague", "Lubricentro", "Rotación de cubiertas",
+    "Cubiertas delanteras", "Cubiertas traseras", "Correas", "Correa Dentada",
+    "Pastillas de frenos delanteras", "Pastillas de frenos traseras",
+    "Rulemán/palier", "TPM"
+  ];
+
+  // Catálogo editable: cada cuántos km se DEBE hacer cada cosa, y en qué bloque aparece.
+  // (definido arriba, fuera de esta función, para poder reusarlo también en modo en vivo)
+
+  // Tu flota real. movil = número de móvil (primera columna de tu Excel).
+  // mant[] sigue el orden de ITEMS_MANTENIMIENTO; null = no aplica a ese vehículo.
+  const FLOTA = [
+    { movil:2,  patente:"AF157QB", zona:"Córdoba",      km:203386, vtoItv:"2027-07-15", alineacion:203386, elasticos:217000,
+      meta:{ cambioDeUso:"si", vigia:"si" },
+      mant:[317500,200000,214000,205000,201000,192000,237000,247000,230000,198000,null,null] },
+    { movil:5,  patente:"AE484AX", zona:"Córdoba",      km:182500, vtoItv:"2026-08-19", alineacion:178300, elasticos:161100,
+      meta:{ filtroParticula:"NO", cambioDeUso:"si", vigia:"si", sinCatalizador:"SI" },
+      mant:[185100,null,180600,141100,180000,180000,220000,null,211100,211100,null,null] },
+    { movil:6,  patente:"AE945YF", zona:"Córdoba",      km:132000, vtoItv:null, alineacion:132000, elasticos:161100,
+      meta:{ cambioDeUso:"si", vigia:"si", sinCatalizador:"SI" },
+      mant:[200000,null,136000,null,143000,null,200000,null,180000,80000,null,null] },
+    { movil:7,  patente:"AF357LW", zona:"Córdoba",      km:232222, vtoItv:"2026-10-24", alineacion:224000, elasticos:230000,
+      meta:{ filtroParticula:"NO", cambioDeUso:"si", vigia:"si", sinCatalizador:"SI" },
+      mant:[295000,400000,247000,237000,285000,285000,220000,null,280000,230000,230000,null] },
+    { movil:8,  patente:"AD628TU", zona:"Bariloche",    km:185400, vtoItv:"2027-07-29", alineacion:185400, elasticos:150000,
+      meta:{ cambioDeUso:"si", vigia:"si" },
+      mant:[260000,null,195000,186400,211000,211000,230000,240000,240000,240000,null,null] },
+    { movil:9,  patente:"AF357LX", zona:"Córdoba",      km:235688, vtoItv:"2026-12-15", alineacion:229000, elasticos:230000,
+      meta:{ filtroParticula:"NO", cambioDeUso:"Pedido", vigia:"si", sinCatalizador:"SI" },
+      mant:[340000,200000,240000,202000,240000,240000,247000,null,230000,280000,260000,null] },
+    { movil:10, patente:"AF618FH", zona:"Bariloche",    km:201800, vtoItv:"2026-10-28", alineacion:201800, elasticos:170000,
+      meta:{ filtroParticula:"NO", cambioDeUso:"si", vigia:"si", sinCatalizador:"SI" },
+      mant:[200000,200000,210000,210000,235000,235000,253000,null,260000,260000,null,null] },
+    { movil:11, patente:"AF958VT", zona:"Córdoba",      km:221509, vtoItv:"2026-05-22", alineacion:219200, elasticos:215000,
+      meta:{ asistencias:1, filtroParticula:"NO", cambioDeUso:"Pedido", vigia:"si" },
+      mant:[150000,200000,228000,220000,258000,245000,240000,null,220000,260000,245000,null] },
+    { movil:12, patente:"AF958VV", zona:"Buenos Aires", km:199200, vtoItv:"2026-05-22", alineacion:198325, elasticos:190000,
+      meta:{ asistencias:1, filtroParticula:"SI", cambioDeUso:"Pedido", vigia:"si" },
+      mant:[254000,200000,204200,200000,220000,240000,230000,null,210000,210000,203000,null] },
+    { movil:14, patente:"AF528TK", zona:"Buenos Aires", km:129600, vtoItv:"2028-06-30", alineacion:129600, elasticos:115000,
+      meta:{ filtroParticula:"SI", cambioDeUso:"si" },
+      mant:[150000,null,139500,114000,142000,142000,162000,180000,160000,160000,null,null] },
+    { movil:15, patente:"AG442DN", zona:"Córdoba",      km:150700, vtoItv:"2027-02-14", alineacion:140810, elasticos:100000,
+      meta:{ asistencias:1, filtroParticula:"SI", cambioDeUso:"si" },
+      mant:[150000,200000,152000,107000,145000,145000,170000,null,160000,160000,100000,null] },
+    { movil:16, patente:"AF546KQ", zona:"Buenos Aires", km:161750, vtoItv:"2023-10-11", alineacion:161750, elasticos:170000,
+      meta:{ asistencias:1, filtroParticula:"SI", cambioDeUso:"si", vigia:"SI" },
+      mant:[150000,200000,175000,145000,160000,163000,210000,null,191000,191000,170000,null] },
+    { movil:17, patente:"AF840KE", zona:"Bariloche",    km:35830,  vtoItv:"2026-03-10", alineacion:35830, elasticos:30000,
+      meta:{ filtroParticula:"SI", cambioDeUso:"si", vigia:"no" },
+      mant:[150000,100000,37500,37000,50000,50000,900000,null,80000,80000,null,null] },
+    { movil:18, patente:"AH143YT", zona:"Buenos Aires", km:68801,  vtoItv:"2028-03-27", alineacion:68801, elasticos:50000,
+      meta:{ asistencias:2, filtroParticula:"SI", cambioDeUso:"Pedido", vigia:"no" },
+      mant:[150000,100000,84000,74300,125000,125000,900000,null,80000,80000,50000,null] },
+    { movil:19, patente:"AH499BL", zona:"Buenos Aires", km:38700,  vtoItv:"2027-06-12", alineacion:38400, elasticos:30000,
+      meta:{ asistencias:1, filtroParticula:"SI", cambioDeUso:"Pedido", vigia:"no" },
+      mant:[150000,100000,43000,25000,50000,50000,900000,null,80000,80000,50000,null] },
+    { movil:20, patente:"AH719PO", zona:"Córdoba",      km:18700,  vtoItv:"2026-10-17", alineacion:13450, elasticos:30000,
+      meta:{ asistencias:0, filtroParticula:"SI", cambioDeUso:"si", vigia:"no" },
+      mant:[150000,100000,30000,25000,50000,50000,900000,null,80000,80000,null,null] },
+    { movil:21, patente:"AH719PP", zona:"Córdoba",      km:9400,   vtoItv:"2026-10-17", alineacion:3679, elasticos:30000,
+      meta:{ asistencias:0, filtroParticula:"SI", cambioDeUso:"si", vigia:"no" },
+      mant:[150000,100000,10000,25000,50000,50000,900000,null,80000,80000,null,null] },
+    { movil:22, patente:"AI019SV", zona:"Córdoba",      km:0,      vtoItv:"2028-02-05", alineacion:null, elasticos:30000,
+      meta:{ asistencias:0, filtroParticula:"SI", cambioDeUso:"Pedido", vigia:"no" },
+      mant:[150000,100000,10000,25000,50000,50000,900000,null,80000,80000,null,null] }
+  ];
+
+  const inspecciones = FLOTA.map(v => ({
+    movil:v.movil, patente:v.patente, modelo:null, zona:v.zona, km:v.km, fecha:null, inspector:null,
+    fotos:{ frente:null, trasera:null, lateralIzq:null, lateralDer:null },
+    vtoItv: v.vtoItv ? new Date(v.vtoItv) : null, meta:v.meta,
+    alineacionUltimoKm: v.alineacion, elasticosUltimoKm: v.elasticos
+  }));
+
+  const mantenimiento = [];
+  FLOTA.forEach(v => {
+    ITEMS_MANTENIMIENTO.forEach((item, idx) => {
+      const proximoKm = v.mant[idx];
+      if(proximoKm != null) mantenimiento.push({ patente:v.patente, item, proximoKm });
+    });
+  });
+
+  const reparaciones = [];
+  const neumaticos = [];   // {patente, posicion, mm, zona}
+  const salud = [];        // {patente, tipo:'amortiguadores'|'elasticos', estado}
+  const postergaciones = [];
+
+  const catalogo = CATALOGO_DEFAULT.map(c => ({...c}));
+
+  return { inspecciones, mantenimiento, reparaciones, neumaticos, salud, catalogo, postergaciones, reclamos:[], noConformidades:[], calendarioReservas:[], calendarioEstado:null, historialRoturas:HISTORIAL_ROTURAS_EMBED, odooServicios:[], _today: today };
+}
+
+/* =========================================================================
+   Cálculo de estados
+   ========================================================================= */
+function statusFromRemaining(rem){
+  if(rem <= 0) return "red";
+  if(rem <= CONFIG.AMBER_MARGIN_KM) return "amber";
+  return "green";
+}
+const STATUS_RANK = { red:3, amber:2, green:1 };
+const STATUS_LABEL = { red:"Vencido", amber:"Próximo", green:"Al día" };
+const COLOR_VAR = { green:"var(--green)", amber:"var(--amber)", red:"var(--red)" };
+const GRAVEDAD_LABEL = { baja:"Baja", media:"Media", alta:"Alta" };
+
+function itvStatus(vtoItv, today){
+  if(!vtoItv) return "sindato";
+  const dias = Math.round((vtoItv - today) / 86400000);
+  if(dias < 0) return "red";
+  if(dias <= CONFIG.ITV_AMBER_DAYS) return "amber";
+  return "green";
+}
+
+function estadoPorMm(mm){
+  if(mm == null) return "sindato";
+  if(mm <= CONFIG.NEUMATICO_MM_ROJO) return "red";
+  if(mm <= CONFIG.NEUMATICO_MM_AMBER) return "amber";
+  return "green";
+}
+
+// Ítems cuyo vencimiento, por sí solo, ya amerita marcar el vehículo en rojo (seguridad).
+const ITEMS_CRITICOS = new Set([
+  "Cubiertas delanteras", "Cubiertas traseras", "Correa Dentada",
+  "Pastillas de frenos delanteras", "Pastillas de frenos traseras"
+]);
+
+function buildVehicles(data){
+  const today = data._today || new Date();
+  const byPatente = {};
+  data.inspecciones.forEach(insp => {
+    if(!byPatente[insp.patente]) byPatente[insp.patente] = [];
+    byPatente[insp.patente].push(insp);
+  });
+  Object.values(byPatente).forEach(lista => lista.sort((a,b) => (b.fecha||0) - (a.fecha||0)));
+
+  return Object.values(byPatente).map(lista => {
+    const v = lista[0]; // la más reciente: de ahí salen km/zona/etc. actuales
+    const ultimasInspecciones = lista.slice(0,2); // para la galería de 8 fotos (2 x 4)
+    // VTO_ITV: en modo mock viene de v.vtoItv; en modo en vivo la leemos del mantenimiento
+    const mantVehiculo = data.mantenimiento.filter(m => m.patente === v.patente);
+    const items = mantVehiculo.map(m => {
+      const kmProximo = m.proximoKm;
+      const restante = kmProximo - v.km;
+      const postergacion = (data.postergaciones||[]).find(p => p.patente === v.patente && p.item === m.item) || null;
+      return { item:m.item, kmProximo, restante, status:statusFromRemaining(restante), postergacion };
+    });
+    // Tomar la primera VTO_ITV no vacía del mantenimiento de este vehículo
+    const vtoItvRaw = v.vtoItv || (mantVehiculo.find(m => m.vtoItv) || {}).vtoItv || null;
+    const vtoItvDate = vtoItvRaw ? parseGvizDate(vtoItvRaw) : null;
+    const itv = { fecha:vtoItvDate, status:itvStatus(vtoItvDate, today) };
+    const dias = v.fecha ? Math.round((today - v.fecha) / 86400000) : null;
+
+    const neumaticos = {
+      DI:{ mm:null, zona:null, status:"sindato" }, DD:{ mm:null, zona:null, status:"sindato" },
+      TI:{ mm:null, zona:null, status:"sindato" }, TD:{ mm:null, zona:null, status:"sindato" }
+    };
+    (data.neumaticos||[]).filter(n => n.patente === v.patente).forEach(n => {
+      neumaticos[n.posicion] = { mm:n.mm ?? null, zona:n.zona || null, status:estadoPorMm(n.mm) };
+    });
+
+    const salud = { amortiguadores:"sindato", elasticos:"sindato" };
+    (data.salud||[]).filter(s => s.patente === v.patente).forEach(s => { salud[s.tipo] = s.estado; });
+
+    // Estado general: NO es "el peor ítem gana" (con 12+ ítems por vehículo, eso pintaba
+    // casi toda la flota en rojo aunque la mayoría estuviera bien). Ahora es proporcional:
+    // cuenta cuántos ítems están mal, y si alguno es de seguridad crítica.
+    let reds = 0, ambers = 0, hayCriticoRojo = false;
+    items.forEach(it => {
+      if(it.status === "red"){ reds++; if(ITEMS_CRITICOS.has(it.item)) hayCriticoRojo = true; }
+      else if(it.status === "amber") ambers++;
+    });
+    Object.values(neumaticos).forEach(n => {
+      if(n.status === "red"){ reds++; hayCriticoRojo = true; } // un neumático gastado es siempre crítico
+      else if(n.status === "amber") ambers++;
+    });
+    Object.values(salud).forEach(s => {
+      if(s === "malo") reds++;
+      else if(s === "regular") ambers++;
+    });
+
+    let overall = "green";
+    if(hayCriticoRojo || reds >= 3) overall = "red";
+    else if(reds >= 1 || ambers >= 1) overall = "amber";
+    if(itv.status === "red") overall = "red";
+    else if(itv.status === "amber" && overall !== "red") overall = "amber";
+
+    const reparaciones = (data.reparaciones||[]).filter(r => r.patente === v.patente).sort((a,b)=> (b.fecha||0) - (a.fecha||0));
+
+    return { ...v, items, itv, overall, reds, ambers, diasDesdeInspeccion:dias, stale: dias != null && dias > CONFIG.STALE_INSPECTION_DAYS, neumaticos, salud, reparaciones, ultimasInspecciones };
+  });
+}
+
+/* =========================================================================
+   Estado y utilidades de render
+   ========================================================================= */
+let RAW_DATA = null;
+let STATE = {
+  vehicles:[], filter:"all", zona:"todas", search:"", tab:"flota",
+  recSede:"todas", recMes:"todas",
+  recCalYear: new Date().getFullYear(), recCalMonth: new Date().getMonth(),
+  ncEstados: {}, // key: "movil|reserva" → "cerrada"|"abierta"
+  resenas: [
+    // Histórico real: cinco=reseñas de 5⭐, total=todas las reseñas del mes
+    {mes:"Febrero", sede:"CBA",  cinco:7, total:15, fuente:"Google Maps"},
+    {mes:"Febrero", sede:"BSAS", cinco:4, total:6,  fuente:"Google Maps"},
+    {mes:"Marzo",   sede:"CBA",  cinco:5, total:13, fuente:"Google Maps"},
+    {mes:"Marzo",   sede:"BSAS", cinco:4, total:14, fuente:"Google Maps"},
+    {mes:"Abril",   sede:"CBA",  cinco:8, total:11, fuente:"Google Maps"},
+    {mes:"Abril",   sede:"BSAS", cinco:2, total:6,  fuente:"Google Maps"},
+    {mes:"Mayo",    sede:"CBA",  cinco:3, total:15, fuente:"Google Maps"},
+    {mes:"Mayo",    sede:"BSAS", cinco:2, total:4,  fuente:"Google Maps"},
+    {mes:"Junio",   sede:"CBA",  cinco:3, total:10, fuente:"Google Maps"},
+    {mes:"Junio",   sede:"BSAS", cinco:1, total:7,  fuente:"Google Maps"},
+  ]
+};
+
+function fmtKm(n){ return Math.round(n).toLocaleString("es-AR"); }
+function fmtFecha(d){ return d ? new Date(d).toLocaleDateString("es-AR") : "—"; }
+function todayISO(){ return new Date().toISOString().slice(0,10); }
+
+function getZonas(){ return [...new Set(STATE.vehicles.map(v=>v.zona).filter(Boolean))].sort(); }
+function getZonaScoped(){ return STATE.zona === "todas" ? STATE.vehicles : STATE.vehicles.filter(v=>v.zona===STATE.zona); }
+
+function showToast(msg, warn){
+  const el = document.createElement("div");
+  el.className = "toast" + (warn ? " toast-warn" : "");
+  el.textContent = msg;
+  document.getElementById("toastWrap").appendChild(el);
+  requestAnimationFrame(()=> el.classList.add("show"));
+  setTimeout(()=>{ el.classList.remove("show"); setTimeout(()=>el.remove(), 250); }, 3400);
+}
+
+const iconWarning = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01M10.3 3.86l-8.2 14.2A1.5 1.5 0 0 0 3.4 20.5h17.2a1.5 1.5 0 0 0 1.3-2.44l-8.2-14.2a1.5 1.5 0 0 0-2.6 0z"/></svg>`;
+const iconPin = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-7.2 7-12a7 7 0 1 0-14 0c0 4.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.4"/></svg>`;
+const iconInfo = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>`;
+const iconCheck = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9"/></svg>`;
+
+/* ---- Categorías visuales de mantenimiento ---- */
+const ICON_MOTOR = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 13a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V19a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 13a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 7a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 2.6a1.7 1.7 0 0 0 1-1.55V1a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 7a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/></svg>`;
+const ICON_FRENOS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.2"/><path d="M12 4v4M12 16v4M4 12h4M16 12h4"/></svg>`;
+const ICON_NEUMATICOS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.4"/><path d="M12 3v5.6M12 15.4V21M3 12h5.6M15.4 12H21"/></svg>`;
+const ICON_CORREAS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7" cy="12" r="3.2"/><circle cx="17" cy="12" r="3.2"/><path d="M9.8 10.2 14.2 10.2 M9.8 13.8 14.2 13.8"/></svg>`;
+const ICON_OTROS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>`;
+const ICON_AMORTIGUADOR = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="9" rx="1.5"/><path d="M12 12v9M9 18h6"/></svg>`;
+const ICON_ELASTICO = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 16 Q12 4 21 16"/><path d="M3 16h3M18 16h3"/></svg>`;
+
+// La categoría de cada ítem ahora viene del catálogo editable (RAW_DATA.catalogo),
+// no de un mapa fijo — así un ítem nuevo que agregues ya aparece bien clasificado.
+function getCatalogoItem(item){ return (RAW_DATA?.catalogo||[]).find(c => c.item === item) || null; }
+function getItemCategoria(item){ return getCatalogoItem(item)?.categoria || "otros"; }
+
+const CATEGORIAS_DEF = [
+  { key:"frenos",      label:"Frenos",               icon:ICON_FRENOS },
+  { key:"neumaticos",  label:"Neumáticos · cronograma", icon:ICON_NEUMATICOS },
+  { key:"correas",     label:"Correas",              icon:ICON_CORREAS },
+  { key:"motor",       label:"Motor y transmisión",  icon:ICON_MOTOR },
+  { key:"otros",       label:"Otros",                icon:ICON_OTROS }
+];
+
+function maintRowHtml(it){
+  const pct = it.restante <= 0 ? 1 : Math.max(0, Math.min(1, 1 - it.restante/50000));
+  const rightText = it.restante > 0 ? `Faltan ${fmtKm(it.restante)} km` : `Vencido ${fmtKm(Math.abs(it.restante))} km`;
+  const postTag = it.postergacion ? `<span class="tag-postergado" title="${it.postergacion.motivo} — autorizado por ${it.postergacion.autorizadoPor||"—"} (${fmtFecha(it.postergacion.fecha)})">Postergado</span>` : "";
+  return `
+    <div class="maint-row">
+      <div class="maint-name">${it.item} ${postTag}</div>
+      <div class="maint-bar-wrap"><div class="maint-bar" style="width:${pct*100}%; background:${COLOR_VAR[it.status]}"></div></div>
+      <div class="maint-right" style="color:${COLOR_VAR[it.status]}">${rightText}</div>
+      <div class="maint-postpone" data-item="${it.item}" title="Postergar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+      </div>
+      <div class="maint-check" data-item="${it.item}" title="Marcar como hecho">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12.5l4.5 4.5L19 7"/></svg>
+      </div>
+    </div>`;
+}
+
+function maintBlocksHtml(v){
+  return CATEGORIAS_DEF.map(cat => {
+    const items = v.items.filter(it => getItemCategoria(it.item) === cat.key)
+      .sort((a,b)=>STATUS_RANK[b.status]-STATUS_RANK[a.status]);
+    if(items.length === 0) return "";
+    const reds = items.filter(i=>i.status==="red").length;
+    const ambers = items.filter(i=>i.status==="amber").length;
+    const summaryColor = reds>0 ? "var(--red)" : ambers>0 ? "var(--amber)" : "var(--green)";
+    const summaryText = reds>0 ? `${reds} vencido${reds>1?"s":""}` : ambers>0 ? `${ambers} próximo${ambers>1?"s":""}` : "Todo al día";
+    return `
+    <div class="cat-block">
+      <div class="cat-head">
+        <span class="cat-icon">${cat.icon}</span>
+        <span class="cat-title">${cat.label}</span>
+        <span class="cat-count" style="color:${summaryColor}">${summaryText}</span>
+      </div>
+      ${items.map(maintRowHtml).join("")}
+    </div>`;
+  }).join("");
+}
+
+/* =========================================================================
+   Render: sidebar (filtros)
+   ========================================================================= */
+function renderSidebarFilters(){
+  // Primero las cabeceras de sucursal (Todas + las 3), todas juntas arriba.
+  // Después, una sola lista de móviles: la de la sucursal que esté activa.
+  const zonas = getZonas();
+  const zonaDefs = [{ key:"todas", label:"Todas" }, ...zonas.map(z => ({ key:z, label:z }))];
+
+  const headers = zonaDefs.map(z => {
+    const count = z.key==="todas" ? STATE.vehicles.length : STATE.vehicles.filter(v=>v.zona===z.key).length;
+    const isActive = STATE.zona===z.key;
+    return `<button class="filter-item filter-item-zona ${isActive?"active":""}" data-zona="${z.key}">${z.label}<span class="count">${count}</span></button>`;
+  }).join("");
+
+  const moviles = [...getZonaScoped()].sort((a,b)=>(a.movil||0)-(b.movil||0)).map(v => `
+    <button class="filter-item movil-item" data-open-movil="${v.patente}">
+      <span class="dot" style="background:${COLOR_VAR[v.overall]}"></span>
+      Móvil ${v.movil}<span class="movil-plate">${v.patente}</span>
+    </button>`).join("");
+
+  document.getElementById("zonaTreeList").innerHTML = headers + `<div class="movil-nested">${moviles}</div>`;
+  document.querySelectorAll("[data-zona]").forEach(btn => btn.addEventListener("click", () => { STATE.zona = btn.dataset.zona; renderAll(); }));
+  document.querySelectorAll("[data-open-movil]").forEach(btn => btn.addEventListener("click", () => openVehicleModal(btn.dataset.openMovil)));
+
+  // Estado (dentro de la zona seleccionada)
+  const scoped = getZonaScoped();
+  const counts = { all:scoped.length, green:0, amber:0, red:0 };
+  scoped.forEach(v => counts[v.overall]++);
+  const estadoDefs = [
+    { key:"all", label:"Todos", color:null },
+    { key:"green", label:"Al día", color:"var(--green)" },
+    { key:"amber", label:"Próximos", color:"var(--amber)" },
+    { key:"red", label:"Vencidos", color:"var(--red)" }
+  ];
+  document.getElementById("estadoFilterList").innerHTML = estadoDefs.map(d => `
+    <button class="filter-item ${STATE.filter===d.key?"active":""}" data-filter="${d.key}">
+      ${d.color ? `<span class="dot" style="background:${d.color}"></span>` : ""}
+      ${d.label}<span class="count">${counts[d.key]}</span>
+    </button>`).join("");
+  document.querySelectorAll("[data-filter]").forEach(btn => btn.addEventListener("click", () => { STATE.filter = btn.dataset.filter; renderAll(); }));
+}
+
+/* =========================================================================
+   Render: KPIs
+   ========================================================================= */
+function getFlatItems(){
+  const scoped = getZonaScoped();
+  const flat = [];
+  scoped.forEach(v => v.items.forEach(it => flat.push({ patente:v.patente, movil:v.movil, zona:v.zona, ...it })));
+  return flat;
+}
+
+function renderKPIs(){
+  const flat = getFlatItems();
+  const total = flat.length;
+  const counts = { green:0, amber:0, red:0 };
+  flat.forEach(it => counts[it.status]++);
+  const zonaLabel = STATE.zona === "todas" ? "toda la flota" : STATE.zona;
+
+  const cards = [
+    { label:`Ítems controlados — ${zonaLabel}`, value:total, frac:1, color:"var(--accent)", status:null },
+    { label:"Al día", value:counts.green, frac:total?counts.green/total:0, color:"var(--green)", status:"green" },
+    { label:"Próximos a vencer", value:counts.amber, frac:total?counts.amber/total:0, color:"var(--amber)", status:"amber" },
+    { label:"Vencidos", value:counts.red, frac:total?counts.red/total:0, color:"var(--red)", status:"red" }
+  ];
+
+  document.getElementById("kpiRow").innerHTML = cards.map(c => `
+    <div class="kpi-card${c.status?" kpi-card-clickable":""}" ${c.status?`data-kpi-status="${c.status}"`:""}>
+      <div class="kpi-value">${c.value}</div>
+      <div class="kpi-label">${c.label}</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" style="width:${c.frac*100}%; background:${c.color}"></div></div>
+    </div>`).join("");
+
+  document.querySelectorAll("[data-kpi-status]").forEach(card => card.addEventListener("click", () => openFullListModal(card.dataset.kpiStatus)));
+}
+
+/* =========================================================================
+   Render: paneles de prioridad y reparaciones
+   ========================================================================= */
+function renderPriority(){
+  const scoped = getZonaScoped();
+  const flat = [];
+  scoped.forEach(v => v.items.forEach(it => flat.push({ patente:v.patente, movil:v.movil, ...it })));
+  flat.sort((a,b) => a.restante - b.restante);
+  const top = flat.filter(it => it.status !== "green").slice(0,6);
+
+  const el = document.getElementById("priorityList");
+  if(top.length === 0){ el.innerHTML = `<div class="panel-empty">No hay vencimientos próximos en esta vista.</div>`; return; }
+
+  el.innerHTML = top.map((it,i) => {
+    const pct = it.restante <= 0 ? 1 : Math.max(0, Math.min(1, 1 - it.restante/50000));
+    const rightText = it.restante > 0 ? `Faltan ${fmtKm(it.restante)} km` : `Vencido ${fmtKm(Math.abs(it.restante))} km`;
+    return `
+    <div class="list-row" data-patente="${it.patente}">
+      <span class="list-rank">${i+1}</span>
+      <span class="list-plate">${it.patente}<span class="movil-tag">M${it.movil}</span></span>
+      <span class="list-title">${it.item}</span>
+      <span class="list-bar-wrap"><span class="list-bar" style="width:${pct*100}%; background:${COLOR_VAR[it.status]}"></span></span>
+      <span class="list-right" style="color:${COLOR_VAR[it.status]}">${rightText}</span>
+    </div>`;
+  }).join("");
+  el.querySelectorAll(".list-row").forEach(row => row.addEventListener("click", () => openVehicleModal(row.dataset.patente)));
+}
+
+function renderRepairs(){
+  const scoped = getZonaScoped();
+  const flat = [];
+  scoped.forEach(v => v.reparaciones.forEach(r => flat.push({ patente:v.patente, movil:v.movil, ...r })));
+  flat.sort((a,b) => (b.fecha||0) - (a.fecha||0));
+  const top = flat.slice(0,6);
+
+  const el = document.getElementById("repairsList");
+  if(top.length === 0){ el.innerHTML = `<div class="panel-empty">No hay reparaciones registradas en esta vista.</div>`; return; }
+
+  const gravColor = { baja:"var(--green)", media:"var(--amber)", alta:"var(--red)" };
+  const gravBg = { baja:"var(--green-bg)", media:"var(--amber-bg)", alta:"var(--red-bg)" };
+
+  el.innerHTML = top.map(r => `
+    <div class="list-row" data-patente="${r.patente}">
+      <span class="list-plate">${r.patente}<span class="movil-tag">M${r.movil}</span></span>
+      <span class="list-title">${r.descripcion}</span>
+      <span class="tag-gravedad" style="background:${gravBg[r.gravedad]||gravBg.media}; color:${gravColor[r.gravedad]||gravColor.media}">${GRAVEDAD_LABEL[r.gravedad]||"Media"}</span>
+      <span class="list-right">${fmtFecha(r.fecha)}</span>
+    </div>`).join("");
+  el.querySelectorAll(".list-row").forEach(row => row.addEventListener("click", () => openVehicleModal(row.dataset.patente)));
+}
+
+/* =========================================================================
+   Render: grilla de vehículos
+   ========================================================================= */
+function renderGrid(){
+  const term = STATE.search.trim().toLowerCase();
+  const list = getZonaScoped().filter(v => {
+    if(STATE.filter !== "all" && v.overall !== STATE.filter) return false;
+    if(term && !(v.patente.toLowerCase().includes(term) || (v.modelo||"").toLowerCase().includes(term) || String(v.movil).includes(term))) return false;
+    return true;
+  });
+
+  const grid = document.getElementById("vehicleGrid");
+  if(list.length === 0){ grid.innerHTML = `<div class="empty" style="grid-column:1/-1">Ningún vehículo coincide con ese filtro o búsqueda.</div>`; return; }
+
+  grid.innerHTML = list.map(v => {
+    const sorted = [...v.items].sort((a,b) => STATUS_RANK[b.status]-STATUS_RANK[a.status]);
+    const visible = sorted.slice(0,3);
+    const extra = sorted.length - visible.length;
+    return `
+    <div class="card status-${v.overall}" data-patente="${v.patente}">
+      <div class="card-top">
+        <div>
+          <span class="plate">${v.patente}<span class="movil-tag">Móvil ${v.movil}</span></span>
+          <div class="model">${v.modelo||""}</div>
+          ${v.zona ? `<div class="zona-tag">${iconPin}${v.zona}</div>` : ""}
+        </div>
+        <span class="status-pill status-${v.overall}">${STATUS_LABEL[v.overall]}</span>
+      </div>
+      <div class="km-row"><span class="num">${fmtKm(v.km)}</span><span class="unit">km</span></div>
+      ${v.itv.status==="red" ? `<div class="last-inspect" style="color:var(--red)">${iconWarning}ITV vencida</div>` : v.itv.status==="amber" ? `<div class="last-inspect" style="color:var(--amber)">${iconWarning}ITV vence pronto</div>` : ""}
+      <div class="last-inspect ${v.stale?"stale":""}">
+        ${v.stale ? iconWarning : ""}Última inspección: ${v.diasDesdeInspeccion!=null ? `hace ${v.diasDesdeInspeccion} días` : "sin datos"}
+      </div>
+      <div class="item-chips">
+        ${visible.map(it => `<span class="item-chip"><span class="dot" style="background:${COLOR_VAR[it.status]}"></span>${it.item}</span>`).join("")}
+        ${extra>0 ? `<span class="item-chip more">+${extra} más</span>` : ""}
+      </div>
+    </div>`;
+  }).join("");
+  grid.querySelectorAll(".card").forEach(card => card.addEventListener("click", () => openVehicleModal(card.dataset.patente)));
+}
+
+function renderDocumentos(){
+  const scoped = getZonaScoped();
+  const vencidos = scoped.filter(v => v.itv.status==="red" || v.itv.status==="amber")
+    .sort((a,b) => (a.itv.fecha||0) - (b.itv.fecha||0));
+
+  const el = document.getElementById("docsList");
+  if(vencidos.length === 0){ el.innerHTML = `<div class="panel-empty">No hay ITV/VTV vencidas ni por vencer en esta vista.</div>`; return; }
+
+  const itvColor = { red:"var(--red)", amber:"var(--amber)" };
+  el.innerHTML = vencidos.map(v => {
+    const dias = Math.round((v.itv.fecha - new Date()) / 86400000);
+    const txt = dias < 0 ? `Vencida hace ${Math.abs(dias)} días` : `Vence en ${dias} días`;
+    return `
+    <div class="list-row" data-patente="${v.patente}">
+      <span class="list-plate">${v.patente}<span class="movil-tag">M${v.movil}</span></span>
+      <span class="list-title">${v.zona||""}</span>
+      <span class="list-right" style="color:${itvColor[v.itv.status]}">${fmtFecha(v.itv.fecha)} — ${txt}</span>
+    </div>`;
+  }).join("");
+  el.querySelectorAll(".list-row").forEach(row => row.addEventListener("click", () => openVehicleModal(row.dataset.patente)));
+}
+
+function renderKPISubnote(){
+  const scoped = getZonaScoped();
+  document.getElementById("kpiSubnote").textContent = `${scoped.length} vehículo${scoped.length!==1?"s":""} en esta vista`;
+}
+
+/* =========================================================================
+   PESTAÑA: Reclamos & No Conformidades
+   ========================================================================= */
+const MESES_ORDEN = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+const SEDE_LABEL = { CBA:"Córdoba", BSAS:"Buenos Aires", BRC:"Bariloche", SALTA:"Salta" };
+
+function switchTab(tab){
+  STATE.tab = tab;
+  document.querySelectorAll(".top-tab").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+  document.getElementById("sidebarFlota").style.display = tab==="flota" ? "flex" : "none";
+  document.getElementById("mainFlota").style.display = tab==="flota" ? "flex" : "none";
+  document.getElementById("sidebarReclamos").style.display = tab==="reclamos" ? "flex" : "none";
+  document.getElementById("mainReclamos").style.display = tab==="reclamos" ? "flex" : "none";
+  if(tab === "reclamos") renderReclamosTab();
+}
+
+function getReclamosScoped(){
+  return (RAW_DATA.reclamos||[]).filter(r =>
+    (STATE.recSede==="todas" || r.sede===STATE.recSede) &&
+    (STATE.recMes==="todas" || r.mes===STATE.recMes)
+  );
+}
+
+// Pendientes de cargar reclamo: check-outs de Inspecciones, MÁS reservas cargadas a mano
+// cuya fecha de vuelta ya llegó — en ambos casos, sin un reclamo registrado todavía.
+function getPendientes(){
+  const cargados = new Set((RAW_DATA.reclamos||[]).map(r => `${r.movil}|${r.numeroReserva}`));
+  const hoy = new Date(); hoy.setHours(23,59,59,999);
+
+  const deInspecciones = (RAW_DATA.inspecciones||[])
+    .filter(i => i.tipoOperacion && i.tipoOperacion.toLowerCase().includes("check-out") && i.numeroReserva)
+    .filter(i => !cargados.has(`${i.movil}|${i.numeroReserva}`))
+    .map(i => ({ movil:i.movil, numeroReserva:i.numeroReserva, sede:i.sedeInspeccion, fecha:i.fecha, origen:"Inspección" }));
+
+  const deReservas = (RAW_DATA.calendarioReservas||[])
+    .filter(r => r.fechaFin && new Date(r.fechaFin) <= hoy)
+    .filter(r => !cargados.has(`${r.movil}|${r.numeroReserva}`))
+    .map(r => ({ movil:r.movil, numeroReserva:r.numeroReserva, sede:r.sede, fecha:r.fechaFin, origen:"Reserva cargada" }));
+
+  // si la misma reserva aparece en los dos orígenes, nos quedamos con una sola
+  const vistos = new Set();
+  return [...deInspecciones, ...deReservas]
+    .filter(p => { const k=`${p.movil}|${p.numeroReserva}`; if(vistos.has(k)) return false; vistos.add(k); return true; })
+    .sort((a,b) => (b.fecha||0) - (a.fecha||0));
+}
+
+function renderRecSidebarFilters(){
+  const all = RAW_DATA.reclamos||[];
+  const sedes = [...new Set(all.map(r=>r.sede).filter(Boolean))].sort();
+  const sedeDefs = [{key:"todas",label:"Todas"}, ...sedes.map(s=>({key:s, label:SEDE_LABEL[s]||s}))];
+  document.getElementById("recSedeFilterList").innerHTML = sedeDefs.map(s => {
+    const count = s.key==="todas" ? all.length : all.filter(r=>r.sede===s.key).length;
+    return `<button class="filter-item ${STATE.recSede===s.key?"active":""}" data-recsede="${s.key}">${s.label}<span class="count">${count}</span></button>`;
+  }).join("");
+  document.querySelectorAll("[data-recsede]").forEach(b => b.addEventListener("click", () => { STATE.recSede = b.dataset.recsede; renderReclamosTab(); }));
+
+  const meses = [...new Set(all.map(r=>r.mes).filter(Boolean))].sort((a,b)=>MESES_ORDEN.indexOf(a)-MESES_ORDEN.indexOf(b));
+  const mesDefs = [{key:"todas",label:"Todos"}, ...meses.map(m=>({key:m,label:m}))];
+  document.getElementById("recMesFilterList").innerHTML = mesDefs.map(m => {
+    const count = m.key==="todas" ? all.length : all.filter(r=>r.mes===m.key).length;
+    return `<button class="filter-item ${STATE.recMes===m.key?"active":""}" data-recmes="${m.key}">${m.label}<span class="count">${count}</span></button>`;
+  }).join("");
+  document.querySelectorAll("[data-recmes]").forEach(b => b.addEventListener("click", () => { STATE.recMes = b.dataset.recmes; renderReclamosTab(); }));
+}
+
+// Helpers de tipo de reclamo (simplificado: SI/NO)
+function esReclamo(r){ return r.tipo==="RECLAMO" || r.reclamo==="SI"; }
+function esObservacion(r){ return r.tipo==="OBSERVACION"; }
+
+// Instancias activas de Chart.js
+const _charts = {};
+function destroyChart(id){ if(_charts[id]){ _charts[id].destroy(); delete _charts[id]; } }
+
+function renderRecKPIs(){
+  const scoped = getReclamosScoped();
+  const total = scoped.length;
+  const reclamos = scoped.filter(esReclamo).length;
+  const observaciones = scoped.filter(esObservacion).length;
+  const sinReclamo = total - reclamos - observaciones;
+  const tasa = total ? Math.round(reclamos/total*100) : 0;
+  const cards = [
+    { label:"Total reservas", value:total, frac:1, color:"var(--accent)" },
+    { label:"Reclamos", value:reclamos, frac:total?reclamos/total:0, color:"var(--red)" },
+    { label:"Observaciones", value:observaciones, frac:total?observaciones/total:0, color:"var(--amber)" },
+    { label:"Sin novedad", value:sinReclamo, frac:total?sinReclamo/total:0, color:"var(--green)" },
+    { label:"Tasa de reclamo", value:`${tasa}%`, frac:tasa/100, color:tasa>=40?"var(--red)":tasa>=20?"var(--amber)":"var(--green)" }
+  ];
+  document.getElementById("recKpiRow").innerHTML = cards.map(c => `
+    <div class="kpi-card">
+      <div class="kpi-value">${c.value}</div>
+      <div class="kpi-label">${c.label}</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" style="width:${c.frac*100}%; background:${c.color}"></div></div>
+    </div>`).join("");
+  document.getElementById("recKpiSubnote").textContent = `Vista: ${STATE.recMes==="todas"?"todo el año":STATE.recMes} · ${STATE.recSede==="todas"?"todas las sedes":SEDE_LABEL[STATE.recSede]||STATE.recSede}`;
+}
+
+function renderRecPendientes(){
+  const pendientes = getPendientes();
+  const el = document.getElementById("recPendientesList");
+  if(pendientes.length===0){ el.innerHTML = `<div class="panel-empty">No hay reservas pendientes de cargar. ✅</div>`; return; }
+  el.innerHTML = pendientes.map(p => `
+    <div class="list-row" data-movil="${p.movil}" data-reserva="${p.numeroReserva}" data-sede="${(p.sede||"").toString().trim()}">
+      <span class="list-plate">Móvil ${p.movil}</span>
+      <span class="list-title">Reserva N° ${p.numeroReserva} — ${(p.sede||"").toString().trim()} <span style="color:var(--muted); font-weight:400;">(${p.origen})</span></span>
+      <span class="list-right">${fmtFecha(p.fecha)}</span>
+    </div>`).join("");
+  el.querySelectorAll(".list-row").forEach(row => row.addEventListener("click", () => openRecModal({
+    movil: row.dataset.movil, numeroReserva: row.dataset.reserva, sede: guessSedeCode(row.dataset.sede)
+  })));
+}
+
+function guessSedeCode(sedeTexto){
+  const t = (sedeTexto||"").toLowerCase();
+  if(t.includes("cord")||t.includes("cba")) return "CBA";
+  if(t.includes("buenos")||t.includes("bsas")) return "BSAS";
+  if(t.includes("bari")||t.includes("brc")) return "BRC";
+  if(t.includes("salta")) return "SALTA";
+  return "CBA";
+}
+
+function renderRecPorSede(){
+  const scoped = (RAW_DATA.reclamos||[]).filter(r => STATE.recMes==="todas" || r.mes===STATE.recMes);
+  const sedes = [...new Set(scoped.map(r=>r.sede).filter(Boolean))];
+  const rows = sedes.map(s => {
+    const items = scoped.filter(r=>r.sede===s);
+    const rec = items.filter(esReclamo).length;
+    return { sede:s, total:items.length, rec, pct: items.length?Math.round(rec/items.length*100):0 };
+  }).sort((a,b)=>b.total-a.total);
+  const el = document.getElementById("recSedeList");
+  if(rows.length===0){ el.innerHTML = `<div class="panel-empty">Sin datos en esta vista.</div>`; return; }
+  el.innerHTML = rows.map(r => `
+    <div class="list-row">
+      <span class="list-plate">${SEDE_LABEL[r.sede]||r.sede}</span>
+      <span class="list-bar-wrap" style="display:block;"><span class="list-bar" style="width:${r.pct}%; background:var(--red)"></span></span>
+      <span class="list-right">${r.rec}/${r.total} (${r.pct}%)</span>
+    </div>`).join("");
+}
+
+// Mapa de normalización: palabras clave → factor común
+// Agrupa variantes textuales en una sola categoría para el pareto
+const CAUSA_MAP = [
+  { factor:"Agua / Sanitario",   keys:["agua","sanitario","bomba","baño","canilla","caño","perdida","perdida de agua","deposito","wc","inodoro","pileta","ducha","grifo"] },
+  { factor:"Eléctrico / Luces",  keys:["electrico","electrica","luz","luces","corriente","fusible","bateria","cargador","toma","220","12v","panel solar","solar","inversor"] },
+  { factor:"Gas / Calefacción",  keys:["gas","calefaccion","calefon","caldera","estufa","horno","quemador","garrafa","regulador","nafta"] },
+  { factor:"Mecánica / Motor",   keys:["motor","mecanica","freno","embrague","aceite","rueda","cubierta","neumatico","tren delantero","suspension","escape","acelerador","transmision","caja"] },
+  { factor:"Climatización",      keys:["aire","ac","acondicionado","calor","frio","ventilacion","ventilador","climatizacion"] },
+  { factor:"Carpintería / Muebles", keys:["carpinteria","madera","mueble","puerta","ventana","cortina","persiana","bisagra","cama","cajon","techo","piso","escalera","toldo","porta"] },
+  { factor:"Limpieza / Higiene", keys:["limpieza","sucio","olor","higiene","basura","insecto","cucaracha","mosca","hongos","humedad"] },
+  { factor:"Documentación",      keys:["documento","documentacion","seguro","vtv","itv","revision","multa","papeles","permiso"] },
+  { factor:"Comunicación / App", keys:["comunicacion","app","whatsapp","llamada","telefono","respuesta","atencion","servicio"] },
+  { factor:"Equipamiento",       keys:["utensilios","ropa","blanca","toalla","sabana","funda","ollas","vajilla","cubiertos","bicicleta","silla","mesa","tv","television","heladera","microondas"] },
+];
+
+function normalizarCausa(categoria, detalle){
+  const texto = ((categoria||"")+" "+(detalle||"")).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  for(const { factor, keys } of CAUSA_MAP){
+    if(keys.some(k => texto.includes(k))) return factor;
+  }
+  // Si no matchea ningún factor conocido, devolver la categoría original capitalizada
+  const cat = (categoria||"").trim();
+  return cat ? (cat.charAt(0).toUpperCase()+cat.slice(1)) : "Otros";
+}
+
+function renderChartParetoCausa(){
+  destroyChart("paretoCausa");
+  const ctx = document.getElementById("chartParetoCausa");
+  const detEl = document.getElementById("paretoCausaDetalle");
+  if(!ctx) return;
+  const scoped = getReclamosScoped().filter(esReclamo);
+  if(!scoped.length){ if(detEl) detEl.textContent = ""; return; }
+
+  const counts = {};
+  scoped.forEach(r => {
+    const factor = normalizarCausa(r.categoria, r.detalle);
+    counts[factor] = (counts[factor]||0)+1;
+  });
+
+  const rows = Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  const total = scoped.length;
+  let acum = 0;
+  const pcts = rows.map(([,n]) => { acum += n; return Math.round(acum/total*100); });
+
+  _charts["paretoCausa"] = new Chart(ctx, {
+    data:{
+      labels: rows.map(r=>r[0]),
+      datasets:[
+        {
+          type:"bar", label:"Reclamos",
+          data: rows.map(r=>r[1]),
+          backgroundColor: rows.map((_,i) => `hsl(${10+i*22},70%,${55-i*3}%)`),
+          borderRadius:5, yAxisID:"y"
+        },
+        {
+          type:"line", label:"Acumulado %",
+          data: pcts,
+          borderColor:"#6366F1", backgroundColor:"transparent",
+          tension:0.3, pointRadius:4, borderWidth:2, yAxisID:"y2"
+        }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      onClick:(evt, elements) => {
+        if(!elements.length) return;
+        const idx = elements[0].index;
+        const factor = rows[idx][0];
+        const casos = scoped.filter(r => normalizarCausa(r.categoria,r.detalle)===factor);
+        if(detEl) detEl.innerHTML = `<strong>${factor}</strong> — ${casos.length} caso${casos.length!==1?"s":""}: `+
+          casos.slice(0,5).map(r=>`M${r.movil} res.${r.numeroReserva||"—"}`).join(", ")+
+          (casos.length>5?` y ${casos.length-5} más`:"");
+      },
+      plugins:{
+        legend:{ labels:{ color:"#8B93A1", font:{size:10} } },
+        tooltip:{ callbacks:{
+          title: items => items[0].label,
+          label: item => item.dataset.type==="bar" ? `${item.raw} reclamo${item.raw!==1?"s":""}` : `${item.raw}% acumulado`
+        }}
+      },
+      scales:{
+        x:{ ticks:{ color:"#E6E8EC", font:{size:9}, maxRotation:35 }, grid:{ display:false } },
+        y:{ position:"left", ticks:{ color:"#8B93A1", font:{size:9} }, grid:{ color:"#272C36" }, beginAtZero:true },
+        y2:{ position:"right", min:0, max:100, ticks:{ color:"#6366F1", font:{size:9}, callback:v=>v+"%" }, grid:{ display:false } }
+      }
+    }
+  });
+}
+
+function renderRecPorCategoria(){
+  // Mantener la función para el PDF (usa el id recCategoriaList oculto)
+  const scoped = getReclamosScoped().filter(r=>esReclamo(r) && r.categoria);
+  const counts = {};
+  scoped.forEach(r => { const c = normalizarCausa(r.categoria, r.detalle); counts[c] = (counts[c]||0)+1; });
+  const rows = Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  const max = rows.length ? rows[0][1] : 1;
+  const el = document.getElementById("recCategoriaList");
+  if(!el) return;
+  el.innerHTML = rows.map(([cat,n]) => `<div class="list-row">
+    <span class="list-title">${cat}</span>
+    <span class="list-bar-wrap" style="display:block;"><span class="list-bar" style="width:${n/max*100}%;background:var(--amber)"></span></span>
+    <span class="list-right">${n}</span>
+  </div>`).join("");
+}
+
+function renderChartTendencia(){
+  destroyChart("tendencia");
+  const todos = (RAW_DATA.reclamos||[]).filter(r => STATE.recSede==="todas" || r.sede===STATE.recSede);
+  const porMes = {};
+  MESES_ORDEN.forEach(m => porMes[m] = { total:0, reclamos:0, consultas:0 });
+  todos.forEach(r => {
+    if(!porMes[r.mes]) return;
+    porMes[r.mes].total++;
+    if(esReclamo(r)) porMes[r.mes].reclamos++;
+    else if(esObservacion(r)) porMes[r.mes].observaciones = (porMes[r.mes].observaciones||0)+1;
+  });
+  const meses = MESES_ORDEN.filter(m => porMes[m].total > 0);
+  if(!meses.length){ document.getElementById("loadTendencia").textContent = "Sin datos suficientes"; return; }
+  document.getElementById("loadTendencia").style.display = "none";
+  const ctx = document.getElementById("chartTendencia");
+  if(!ctx) return;
+  _charts["tendencia"] = new Chart(ctx, {
+    type:"line",
+    data:{
+      labels: meses,
+      datasets:[
+        { label:"Reclamos", data:meses.map(m=>porMes[m].reclamos), borderColor:"#EF4444", backgroundColor:"rgba(239,68,68,0.1)", tension:0.3, fill:true, pointRadius:4 },
+        { label:"Observaciones", data:meses.map(m=>porMes[m].observaciones||0), borderColor:"#F59E0B", backgroundColor:"rgba(245,158,11,0.1)", tension:0.3, fill:true, pointRadius:4 },
+        { label:"Sin novedad", data:meses.map(m=>porMes[m].total-porMes[m].reclamos-(porMes[m].observaciones||0)), borderColor:"#2FB67C", backgroundColor:"rgba(47,182,124,0.1)", tension:0.3, fill:true, pointRadius:4 },
+        { label:"Total", data:meses.map(m=>porMes[m].total), borderColor:"#6366F1", backgroundColor:"transparent", tension:0.3, borderDash:[4,4], pointRadius:3 }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ labels:{ color:"#8B93A1", font:{ size:11 } } } },
+      scales:{
+        x:{ ticks:{ color:"#8B93A1", font:{ size:10 } }, grid:{ color:"#272C36" } },
+        y:{ ticks:{ color:"#8B93A1", font:{ size:10 } }, grid:{ color:"#272C36" }, beginAtZero:true }
+      }
+    }
+  });
+}
+
+function renderChartTorta(){
+  destroyChart("torta");
+  const ctx = document.getElementById("chartTorta");
+  if(!ctx) return;
+
+  // Usar el mes del filtro si está activo; si no, el mes actual; si no tiene datos, el último mes con datos
+  const todosMeses = RAW_DATA.reclamos||[];
+  let mesLabel = STATE.recMes !== "todas" ? STATE.recMes : MESES_ORDEN[new Date().getMonth()];
+  let scoped = todosMeses.filter(r => r.mes===mesLabel && (STATE.recSede==="todas"||r.sede===STATE.recSede));
+
+  // Si no hay datos para ese mes, buscar el último mes con datos
+  if(!scoped.length){
+    const mesesConDatos = MESES_ORDEN.filter(m => todosMeses.some(r => r.mes===m && (STATE.recSede==="todas"||r.sede===STATE.recSede)));
+    if(!mesesConDatos.length) return;
+    mesLabel = mesesConDatos[mesesConDatos.length - 1];
+    scoped = todosMeses.filter(r => r.mes===mesLabel && (STATE.recSede==="todas"||r.sede===STATE.recSede));
+  }
+
+  const recCount = scoped.filter(esReclamo).length;
+  const obsCount = scoped.filter(esObservacion).length;
+  const sinCount = scoped.length - recCount - obsCount;
+  const tasa = scoped.length ? Math.round(recCount/scoped.length*100) : 0;
+
+  document.getElementById("loadTorta").style.display = "none";
+  const tituloEl = document.getElementById("tituloTorta");
+  if(tituloEl) tituloEl.textContent = mesLabel;
+  _charts["torta"] = new Chart(ctx, {
+    type:"doughnut",
+    data:{
+      labels:["Sin novedad","Observaciones","Reclamos"],
+      datasets:[{ data:[sinCount,scoped.filter(esObservacion).length,recCount], backgroundColor:["#2FB67C","#F59E0B","#EF4444"], borderWidth:2, borderColor:"#161922" }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false, cutout:"60%",
+      plugins:{
+        legend:{ position:"bottom", labels:{ color:"#8B93A1", font:{ size:10 }, padding:10 } },
+        title:{ display:true, text:`${mesLabel} — ${scoped.length} reservas totales · ${tasa}% con reclamo`, color:"#8B93A1", font:{ size:11 } }
+      }
+    }
+  });
+}
+
+function renderChartParetoMovil(){
+  destroyChart("paretoMovil");
+  document.getElementById("paretoMovilDetalle").innerHTML = "";
+  const scoped = getReclamosScoped().filter(esReclamo);
+  const counts = {};
+  scoped.forEach(r => { const k = `M${r.movil}`; counts[k]=(counts[k]||0)+1; });
+  const rows = Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,12);
+  const ctx = document.getElementById("chartParetoMovil");
+  if(!ctx||!rows.length) return;
+  _charts["paretoMovil"] = new Chart(ctx, {
+    type:"bar",
+    data:{
+      labels: rows.map(r=>r[0]),
+      datasets:[{ label:"Reclamos", data:rows.map(r=>r[1]),
+        backgroundColor:rows.map((_,i)=> i===0?"#EF4444":i===1?"#F97316":"#F59E0B"),
+        borderRadius:6 }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      onClick:(evt, elements) => {
+        if(!elements.length) return;
+        const label = rows[elements[0].index][0]; // "M21"
+        const movilNum = Number(label.replace("M",""));
+        mostrarDetalleMovil(movilNum);
+      },
+      plugins:{ legend:{ display:false }, tooltip:{ callbacks:{ title: items => items[0].label, label: item => `${item.raw} reclamo${item.raw!==1?"s":""}` } } },
+      scales:{
+        x:{ ticks:{ color:"#E6E8EC", font:{size:11, weight:"600"} }, grid:{ display:false } },
+        y:{ ticks:{ color:"#8B93A1", font:{size:10} }, grid:{ color:"#272C36" }, beginAtZero:true }
+      }
+    }
+  });
+}
+
+function mostrarDetalleMovil(movilNum){
+  const quejas = getReclamosScoped().filter(r => esReclamo(r) && r.movil===movilNum);
+  const el = document.getElementById("paretoMovilDetalle");
+  if(!quejas.length){ el.innerHTML = `<div class="panel-empty">Sin reclamos registrados para Móvil ${movilNum}.</div>`; return; }
+  el.innerHTML = `
+    <div style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px;">
+      Detalle — Móvil ${movilNum} (${quejas.length} reclamo${quejas.length!==1?"s":""})
+    </div>
+    ${quejas.map(q=>`
+      <div class="list-row" style="flex-wrap:wrap;gap:4px;">
+        <span class="list-plate">Res. ${q.numeroReserva||"—"}</span>
+        <span class="list-title">${q.categoria||"Sin categoría"}</span>
+        <span class="list-right" style="color:var(--muted);font-size:11px;">${q.mes||""}</span>
+        ${q.detalle?`<span style="width:100%;font-size:11.5px;color:var(--muted);padding-left:4px;">${q.detalle}</span>`:""}
+      </div>`).join("")}`;
+}
+
+function renderRecRegistros(){
+  const el = document.getElementById("recRegistrosList");
+  const toggle = document.getElementById("recRegistrosToggle");
+  const arrow = document.getElementById("recRegistrosArrow");
+  if(!el) return;
+
+  const scoped = getReclamosScoped().slice().sort((a,b) => {
+    const o = { RECLAMO:0, OBSERVACION:1, SIN_NOVEDAD:2 };
+    return (o[a.tipo]||2) - (o[b.tipo]||2);
+  });
+
+  // Actualizar el contador en el título
+  const span = toggle?.querySelector("span");
+  if(span) span.textContent = `Registros cargados (${scoped.length})`;
+
+  if(!scoped.length){
+    el.innerHTML = `<div class="panel-empty">No hay registros cargados en esta vista.</div>`;
+    return;
+  }
+
+  const TIPO_LABEL = { RECLAMO:"Reclamo", OBSERVACION:"Observación", SIN_NOVEDAD:"Sin novedad" };
+  const TIPO_COLOR = { RECLAMO:"var(--red)", OBSERVACION:"var(--amber)", SIN_NOVEDAD:"var(--green)" };
+
+  el.innerHTML = scoped.map(r => {
+    const tipo = r.tipo || (r.reclamo==="SI" ? "RECLAMO" : "SIN_NOVEDAD");
+    const color = TIPO_COLOR[tipo] || "var(--muted)";
+    const label = TIPO_LABEL[tipo] || tipo;
+    const key = `${r.movil}|${r.numeroReserva}`;
+    return `<div class="list-row" style="gap:6px;">
+      <span class="list-plate">M${r.movil}</span>
+      <span style="font-size:11px;font-weight:700;color:${color};min-width:78px;">${label}</span>
+      <span class="list-title" style="flex:1;">${r.numeroReserva||"—"} ${r.mes?`· ${r.mes}`:""}</span>
+      <span style="color:var(--muted);font-size:11px;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${r.categoria||""}</span>
+      <button class="btn-icon-sm" data-edit-key="${key}" title="Editar">✎</button>
+      <button class="btn-icon-sm btn-icon-red" data-del-key="${key}" title="Eliminar">✕</button>
+    </div>`;
+  }).join("");
+
+  el.querySelectorAll("[data-edit-key]").forEach(btn => {
+    btn.addEventListener("click", e => {
+      e.stopPropagation();
+      const rec = (RAW_DATA.reclamos||[]).find(r => `${r.movil}|${r.numeroReserva}` === btn.dataset.editKey);
+      if(rec) openRecModal({ ...rec, editar:true, _originalKey:btn.dataset.editKey });
+    });
+  });
+
+  el.querySelectorAll("[data-del-key]").forEach(btn => {
+    btn.addEventListener("click", e => {
+      e.stopPropagation();
+      const [movil, nroRes] = btn.dataset.delKey.split("|");
+      if(!confirm(`¿Eliminar el registro del Móvil ${movil}, Reserva ${nroRes}? Esta acción no se puede deshacer.`)) return;
+      RAW_DATA.reclamos = (RAW_DATA.reclamos||[]).filter(r => !(String(r.movil)===movil && r.numeroReserva===nroRes));
+      renderReclamosTab();
+      enviarRegistro("reclamo_eliminar", { movil:Number(movil), numeroReserva:nroRes });
+    });
+  });
+
+  // Conectar el toggle del acordeón (solo la primera vez, evitar duplicar listeners)
+  if(toggle && !toggle.dataset.listenerSet){
+    toggle.dataset.listenerSet = "1";
+    toggle.addEventListener("click", () => {
+      const visible = el.style.display !== "none";
+      el.style.display = visible ? "none" : "block";
+      if(arrow) arrow.textContent = visible ? "▼" : "▲";
+    });
+  }
+}
+
+function renderChartResenas(){
+  destroyChart("resenas");
+  const ctx = document.getElementById("chartResenas");
+  if(!ctx) return;
+  const datos = (STATE.resenas||[])
+    .filter(r => STATE.recSede==="todas" || r.sede===STATE.recSede || r.sede==="GENERAL")
+    .sort((a,b) => MESES_ORDEN.indexOf(a.mes) - MESES_ORDEN.indexOf(b.mes));
+  if(!datos.length){
+    document.getElementById("resenasSummary").innerHTML = `<span style="color:var(--muted);">Sin reseñas cargadas — usá el botón "Cargar reseñas del mes" para empezar.</span>`;
+    return;
+  }
+  const labels = datos.map(d=>d.mes);
+  _charts["resenas"] = new Chart(ctx, {
+    type:"bar",
+    data:{
+      labels,
+      datasets:[
+        { label:"⭐⭐⭐⭐⭐ (5 estrellas)", data:datos.map(d=>d.cinco||0), backgroundColor:"#2FB67C", borderRadius:3, stack:"s" },
+        { label:"Otras reseñas", data:datos.map(d=>Math.max(0,(d.total||0)-(d.cinco||0))), backgroundColor:"#374151", borderRadius:3, stack:"s" }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ labels:{ color:"#8B93A1", font:{size:10} } },
+        tooltip:{ callbacks:{ footer: items => {
+          const d = datos[items[0].dataIndex];
+          const total = (d.cinco||0)+(d.cuatro||0)+(d.tres||0)+(d.dos||0);
+          const tot = d.total||0; const pct5 = tot ? Math.round((d.cinco||0)/tot*100) : 0;
+          return `Total: ${tot} reseñas | ${pct5}% de 5⭐`;
+        }}}
+      },
+      scales:{
+        x:{ ticks:{color:"#E6E8EC", font:{size:10}}, grid:{display:false}, stacked:true },
+        y:{ ticks:{color:"#8B93A1", font:{size:10}}, grid:{color:"#272C36"}, stacked:true, beginAtZero:true }
+      }
+    }
+  });
+  // Resumen acumulado
+  const total5 = datos.reduce((s,d)=>s+(d.cinco||0),0);
+  const totalAll = datos.reduce((s,d)=>s+(d.total||0),0);
+  const pct5 = totalAll ? Math.round(total5/totalAll*100) : 0;
+  // También calcular por mes el % para mostrar tendencia
+  const mejorMes = [...datos].sort((a,b)=>((b.cinco||0)/(b.total||1))-((a.cinco||0)/(a.total||1)))[0];
+  const pctMejor = mejorMes && mejorMes.total ? Math.round((mejorMes.cinco||0)/mejorMes.total*100) : 0;
+  document.getElementById("resenasSummary").innerHTML = `
+    <span><strong style="color:#2FB67C;font-size:15px;">${total5}</strong> <span style="color:var(--muted);">reseñas de 5⭐</span></span>
+    <span><strong style="color:var(--text);font-size:15px;">${totalAll}</strong> <span style="color:var(--muted);">reseñas totales</span></span>
+    <span><strong style="color:#2FB67C;font-size:15px;">${pct5}%</strong> <span style="color:var(--muted);">tasa de 5⭐ acumulada</span></span>
+    <span style="margin-left:auto;color:var(--muted);font-size:11.5px;">Mejor mes: <strong style="color:#2FB67C;">${mejorMes?.mes||"—"} (${pctMejor}%)</strong></span>`;
+}
+
+function openResenasModal(prefill){
+  document.getElementById("resenasMes").value = prefill?.mes || MESES_ORDEN[new Date().getMonth()];
+  document.getElementById("resenasSede").value = prefill?.sede || "GENERAL";
+  document.getElementById("resenas5m").value = prefill?.cinco || 0;
+  document.getElementById("resenasTotalm").value = prefill?.total || 0;
+  document.getElementById("resenasFuente").value = prefill?.fuente || "Google Maps";
+  document.getElementById("resenasModalTitulo").textContent = prefill?.editar ? "Editar reseñas" : "Cargar reseñas del mes";
+  document.getElementById("resenasModalBackdrop").classList.add("open");
+}
+function closeResenasModal(){ document.getElementById("resenasModalBackdrop").classList.remove("open"); }
+
+function registrarResenas(payload){
+  const key = `${payload.mes}|${payload.sede}|${payload.fuente}`;
+  const existing = STATE.resenas.find(r => `${r.mes}|${r.sede}|${r.fuente}` === key);
+  if(existing) Object.assign(existing, payload);
+  else STATE.resenas.push({...payload});
+  closeResenasModal();
+  renderChartResenas();
+  enviarRegistro("resenas", payload);
+  showToast(`Reseñas de ${payload.mes} — ${payload.sede} guardadas.`);
+}
+
+function renderReclamosTab(){
+  renderRecSidebarFilters();
+  renderRecKPIs();
+  renderRecPendientes();
+  renderRecRegistros();
+  renderRecPorSede();
+  renderRecPorCategoria();
+  renderCalBanner();
+  renderRecCalendar();
+  renderNCTablero();
+  document.getElementById("modeBadgeRec").textContent = document.getElementById("modeBadge").textContent;
+  document.getElementById("syncInfoRec").textContent = document.getElementById("syncInfo").textContent;
+  setTimeout(() => {
+    renderChartTendencia();
+    renderChartTorta();
+    renderChartParetoMovil();
+    renderChartParetoCausa();
+    renderChartResenas();
+    Object.values(_charts).forEach(c => { try{ c.resize(); }catch(e){} });
+  }, 150);
+}
+
+function renderNCTablero(){
+  const el = document.getElementById("ncTablero");
+  if(!el) return;
+  const reclamos = (RAW_DATA.reclamos||[]).filter(esReclamo);
+  if(!reclamos.length){
+    el.innerHTML = `<div class="panel-empty">No hay reclamos registrados. Cuando cargues uno, aparece acá como NC.</div>`;
+    return;
+  }
+  el.innerHTML = `<div class="nc-header">
+    <span>Móvil</span><span>Reserva</span><span>Categoría</span><span>Detalle</span><span>Estado NC</span>
+  </div>` + reclamos.map(r => {
+    const key = `${r.movil}|${r.numeroReserva}`;
+    const cerrada = (STATE.ncEstados||{})[key] !== undefined ? (STATE.ncEstados[key]==="cerrada") : true;
+    return `<div class="nc-row">
+      <span style="font-weight:700;">M${r.movil}</span>
+      <span style="color:var(--muted);">Res. ${r.numeroReserva||"—"}</span>
+      <span>${r.categoria||"—"}</span>
+      <span style="color:var(--muted);font-size:11.5px;">${r.detalle||"—"}</span>
+      <button class="nc-badge ${cerrada?"cerrada":"abierta"}" data-nc-key="${key}">
+        ${cerrada?"✓ Cerrada":"● Sin tratar"}
+      </button>
+    </div>`;
+  }).join("");
+  el.querySelectorAll("[data-nc-key]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      if(!STATE.ncEstados) STATE.ncEstados = {};
+      const key = btn.dataset.ncKey;
+      const actual = STATE.ncEstados[key] !== undefined ? STATE.ncEstados[key] : "cerrada";
+      STATE.ncEstados[key] = actual==="cerrada" ? "abierta" : "cerrada";
+      renderNCTablero();
+    });
+  });
+}
+
+function renderCalBanner(){
+  const el = document.getElementById("recCalEstadoBanner");
+  const reservas = RAW_DATA.calendarioReservas||[];
+  if(reservas.length === 0){
+    el.innerHTML = `<div class="cal-banner neutral">${iconInfo} Todavía no cargaste reservas a mano — el calendario muestra check-in / check-out de Inspecciones como base.</div>`;
+  } else {
+    el.innerHTML = `<div class="cal-banner ok">${iconCheck} Mostrando ${reservas.length} reserva${reservas.length!==1?"s":""} cargada${reservas.length!==1?"s":""} a mano.</div>`;
+  }
+}
+
+function renderRecCalendar(){
+  renderCalBanner();
+  const y = STATE.recCalYear, m = STATE.recCalMonth; // m: 0-11
+  document.getElementById("recCalMesLabel").textContent = `Calendario — ${MESES_ORDEN[m]} ${y}`;
+  const usaReservasReales = (RAW_DATA.calendarioReservas||[]).length > 0;
+
+  const porDia = {};
+  function marcar(d, tipo, item){
+    if(!porDia[d]) porDia[d] = { checkin:0, checkout:0, items:[] };
+    porDia[d][tipo]++;
+    porDia[d].items.push(item);
+  }
+
+  if(usaReservasReales){
+    RAW_DATA.calendarioReservas.forEach(r => {
+      if(r.fechaInicio){ const f=new Date(r.fechaInicio); if(f.getFullYear()===y && f.getMonth()===m) marcar(f.getDate(), "checkin", { tipoOperacion:"Ingresa", movil:r.movil, numeroReserva:r.numeroReserva, sede:r.sede, cliente:r.cliente }); }
+      if(r.fechaFin){ const f=new Date(r.fechaFin); if(f.getFullYear()===y && f.getMonth()===m) marcar(f.getDate(), "checkout", { tipoOperacion:"Sale", movil:r.movil, numeroReserva:r.numeroReserva, sede:r.sede, cliente:r.cliente }); }
+    });
+  } else {
+    (RAW_DATA.inspecciones||[]).forEach(i => {
+      if(!i.fecha) return;
+      const f = new Date(i.fecha);
+      if(f.getFullYear()!==y || f.getMonth()!==m) return;
+      const tipo = (i.tipoOperacion||"").toLowerCase();
+      if(tipo.includes("check-in")) marcar(f.getDate(), "checkin", i);
+      else if(tipo.includes("check-out")) marcar(f.getDate(), "checkout", i);
+    });
+  }
+
+  const primerDiaSemana = new Date(y,m,1).getDay();
+  const diasEnMes = new Date(y,m+1,0).getDate();
+  const dows = ["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"];
+
+  let html = dows.map(d=>`<div class="cal-dow">${d}</div>`).join("");
+  for(let i=0;i<primerDiaSemana;i++) html += `<div class="cal-day empty"></div>`;
+  for(let d=1; d<=diasEnMes; d++){
+    const info = porDia[d];
+    const dots = info ? `<div class="cal-dots">${info.checkin?`<span class="cal-dot" style="background:var(--green)"></span>`:""}${info.checkout?`<span class="cal-dot" style="background:var(--accent)"></span>`:""}</div>` : "";
+    html += `<div class="cal-day" data-day="${d}">${d}${dots}</div>`;
+  }
+  document.getElementById("recCalGrid").innerHTML = html;
+
+  document.querySelectorAll(".cal-day[data-day]").forEach(cell => {
+    cell.addEventListener("click", () => {
+      const d = Number(cell.dataset.day);
+      document.querySelectorAll(".cal-day").forEach(c=>c.classList.remove("selected"));
+      cell.classList.add("selected");
+      const info = porDia[d];
+      const det = document.getElementById("recCalDayDetail");
+      const fecha = new Date(y, m, d);
+      const mesNombre = MESES_ORDEN[m];
+      const btnCargar = `<button class="btn btn-primary" style="margin-top:8px;font-size:12px;padding:6px 14px;" onclick="openReservaModalDia(${d}, ${y}, ${m})">+ Cargar reserva para el ${d} de ${mesNombre}</button>`;
+      if(!info){
+        det.innerHTML = `<div class="panel-empty" style="margin-bottom:0">Sin movimientos ese día.</div>${btnCargar}`;
+        return;
+      }
+      det.innerHTML = info.items.map(i => `
+        <div class="history-row"><span>${(i.tipoOperacion||"—")}</span><span>Móvil ${i.movil}</span><span>Reserva ${i.numeroReserva||"—"}${i.cliente?(" · "+i.cliente):""}</span></div>
+      `).join("") + btnCargar;
+    });
+  });
+}
+
+/* ---- Modal: cargar reserva (calendario) ---- */
+function openReservaModal(){
+  document.getElementById("reservaMovil").value = "";
+  document.getElementById("reservaNumero").value = "";
+  document.getElementById("reservaSede").value = "CBA";
+  document.getElementById("reservaCliente").value = "";
+  document.getElementById("reservaFechaInicio").value = todayISO();
+  document.getElementById("reservaFechaFin").value = "";
+  document.getElementById("reservaModalBackdrop").classList.add("open");
+}
+
+function openReservaModalDia(dia, anio, mes){
+  // Abre el modal de reserva pre-rellenado con la fecha del día clickeado
+  const pad = n => String(n).padStart(2,"0");
+  const fecha = `${anio}-${pad(mes+1)}-${pad(dia)}`;
+  document.getElementById("reservaMovil").value = "";
+  document.getElementById("reservaNumero").value = "";
+  document.getElementById("reservaSede").value = "CBA";
+  document.getElementById("reservaCliente").value = "";
+  document.getElementById("reservaFechaInicio").value = fecha;
+  document.getElementById("reservaFechaFin").value = "";
+  document.getElementById("reservaModalBackdrop").classList.add("open");
+}
+function closeReservaModal(){ document.getElementById("reservaModalBackdrop").classList.remove("open"); }
+
+function generarInformePDF(mes, sede, resenas, observacion){
+  const sedes = sede === "todas"
+    ? [...new Set((RAW_DATA.reclamos||[]).map(r=>r.sede).filter(Boolean))]
+    : [sede];
+
+  sedes.forEach(s => {
+    let datos = (RAW_DATA.reclamos||[]).filter(r => r.sede === s);
+    if(mes !== "todas") datos = datos.filter(r => r.mes === mes);
+    if(datos.length === 0){ showToast(`Sin datos para ${SEDE_LABEL[s]||s}${mes!=="todas"?" — "+mes:""}`, true); return; }
+
+    const conRec = datos.filter(esReclamo);
+    const sinRec = datos.filter(r=>!esReclamo(r));
+    const tasa = datos.length ? Math.round(conRec.length/datos.length*100) : 0;
+
+    // Pareto de categorías
+    const cats = {};
+    conRec.forEach(r=>{ const c=r.categoria||"Sin categoría"; cats[c]=(cats[c]||0)+1; });
+    const paretoRows = Object.entries(cats).sort((a,b)=>b[1]-a[1])
+      .map(([cat,n])=>`<tr><td>${cat}</td><td style="text-align:center">${n}</td><td style="text-align:center">${Math.round(n/conRec.length*100)}%</td></tr>`).join("");
+
+    // Detalle por móvil
+    const porMovil = {};
+    datos.forEach(r=>{ if(!porMovil[r.movil]) porMovil[r.movil]=[]; porMovil[r.movil].push(r); });
+    const movilRows = Object.entries(porMovil).sort((a,b)=>Number(a[0])-Number(b[0])).map(([movil,list])=>{
+      const recList = list.filter(esReclamo);
+      return `<tr>
+        <td>Móvil ${movil}</td>
+        <td style="text-align:center">${list.length}</td>
+        <td style="text-align:center">${recList.length}</td>
+        <td style="text-align:center">${list.length-recList.length}</td>
+        <td style="text-align:center;color:${recList.length>0?"#c0392b":"#27ae60"}">${Math.round(recList.length/list.length*100)}%</td>
+      </tr>`;
+    }).join("");
+
+    // Detalle completo de reservas con reclamo
+    const detalleRows = conRec.map(r=>`<tr>
+      <td>Móvil ${r.movil}</td>
+      <td style="text-align:center">${r.numeroReserva||"—"}</td>
+      <td>${r.categoria||"—"}</td>
+      <td>${r.detalle||"—"}</td>
+    </tr>`).join("");
+
+    const mesLabel = mes==="todas" ? "Todos los meses" : mes;
+    const sedeLabel = SEDE_LABEL[s]||s;
+    const fecha = new Date().toLocaleDateString("es-AR");
+
+    const html = `<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Informe de Reclamos — ${sedeLabel} — ${mesLabel}</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Arial', sans-serif; color: #1a1a2e; font-size: 13px; padding: 32px; }
+  .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #1a1a2e; padding-bottom: 16px; margin-bottom: 24px; }
+  .header h1 { font-size: 22px; font-weight: 800; }
+  .header .meta { font-size: 12px; color: #555; text-align: right; }
+  .kpis { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; margin-bottom: 24px; }
+  .kpi { background: #f4f6fa; border-radius: 8px; padding: 14px 16px; }
+  .kpi .val { font-size: 28px; font-weight: 800; }
+  .kpi .lbl { font-size: 11px; color: #555; text-transform: uppercase; letter-spacing: .04em; margin-top: 4px; }
+  .kpi.red .val { color: #c0392b; }
+  .kpi.green .val { color: #27ae60; }
+  .kpi.amber .val { color: #d35400; }
+  h2 { font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #555; margin: 24px 0 10px; border-bottom: 1px solid #ddd; padding-bottom: 6px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+  th { background: #1a1a2e; color: #fff; font-size: 11px; padding: 8px 10px; text-align: left; }
+  td { padding: 7px 10px; border-bottom: 1px solid #eee; vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  tr:nth-child(even) td { background: #f9f9f9; }
+  .footer { margin-top: 32px; padding-top: 12px; border-top: 1px solid #ddd; font-size: 11px; color: #888; text-align: center; }
+  @media print { body { padding: 16px; } }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <div style="font-size:11px;color:#888;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Informe de Reclamos — Control de Flota</div>
+      <h1>${sedeLabel} · ${mesLabel}</h1>
+    </div>
+    <div class="meta">Generado el ${fecha}<br>Cinzia · Control de Flota</div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="val">${datos.length}</div><div class="lbl">Total reservas</div></div>
+    <div class="kpi red"><div class="val">${conRec.length}</div><div class="lbl">Reclamos</div></div>
+    <div class="kpi amber"><div class="val">${datos.filter(esObservacion).length}</div><div class="lbl">Observaciones</div></div>
+    <div class="kpi green"><div class="val">${sinRec.length-datos.filter(esObservacion).length}</div><div class="lbl">Sin novedad</div></div>
+    <div class="kpi amber"><div class="val">${tasa}%</div><div class="lbl">Tasa reclamo</div></div>
+  </div>
+
+  <h2>Reclamos por móvil</h2>
+  <table>
+    <thead><tr><th>Móvil</th><th>Total</th><th>Con reclamo</th><th>Sin reclamo</th><th>Tasa</th></tr></thead>
+    <tbody>${movilRows}</tbody>
+  </table>
+
+  <h2>Principales problemas (Pareto por categoría)</h2>
+  <table>
+    <thead><tr><th>Categoría del problema</th><th>Cantidad</th><th>% del total con reclamo</th></tr></thead>
+    <tbody>${paretoRows}</tbody>
+  </table>
+
+  <h2>Detalle de reservas con reclamo</h2>
+  <table>
+    <thead><tr><th>Móvil</th><th>N° Reserva</th><th>Categoría</th><th>Detalle del problema</th></tr></thead>
+    <tbody>${detalleRows}</tbody>
+  </table>
+
+  ${datos.filter(esObservacion).length > 0 ? `
+  <h2>Observaciones registradas</h2>
+  <table>
+    <thead><tr><th>Móvil</th><th>N° Reserva</th><th>Categoría</th><th>Detalle</th></tr></thead>
+    <tbody>${datos.filter(esObservacion).map(r=>`<tr>
+      <td>Móvil ${r.movil}</td>
+      <td style="text-align:center">${r.numeroReserva||"—"}</td>
+      <td>${r.categoria||"—"}</td>
+      <td>${r.detalle||"—"}</td>
+    </tr>`).join("")}</tbody>
+  </table>` : ""}
+
+  ${(resenas && resenas.total > 0) ? `
+  <h2>Reseñas Google Maps — ${mesLabel}</h2>
+  <div style="display:flex; gap:12px; margin-bottom:16px; flex-wrap:wrap; align-items:stretch;">
+    <div style="background:#f0fdf4; border-radius:8px; padding:18px 24px; text-align:center; min-width:120px;">
+      <div style="font-size:32px; font-weight:800; color:#16a34a;">${resenas.cinco}</div>
+      <div style="font-size:12px; color:#16a34a; font-weight:700; margin-top:4px;">⭐⭐⭐⭐⭐ (5 estrellas)</div>
+    </div>
+    <div style="background:#f4f6fa; border-radius:8px; padding:18px 24px; text-align:center; min-width:120px;">
+      <div style="font-size:32px; font-weight:800; color:#1a1a2e;">${resenas.total}</div>
+      <div style="font-size:12px; color:#555; font-weight:700; margin-top:4px;">Total reseñas</div>
+    </div>
+    <div style="background:#f0fdf4; border-radius:8px; padding:18px 24px; text-align:center; min-width:120px;">
+      <div style="font-size:32px; font-weight:800; color:#16a34a;">${resenas.total > 0 ? Math.round(resenas.cinco/resenas.total*100) : 0}%</div>
+      <div style="font-size:12px; color:#16a34a; font-weight:700; margin-top:4px;">Tasa de 5⭐</div>
+    </div>
+  </div>` : ""}
+
+  ${observacion ? `
+  <h2>Observaciones generales del período</h2>
+  <div style="background:#f4f6fa; border-radius:8px; padding:16px 18px; font-size:13px; line-height:1.7; color:#1a1a2e; white-space:pre-wrap;">${observacion}</div>
+  ` : ""}
+
+  <div class="footer">Informe generado automáticamente por el dashboard de Control de Flota · ${sedeLabel} · ${mesLabel} · ${fecha}</div>
+</body>
+</html>`;
+
+    // Abrir en ventana nueva y disparar el diálogo de impresión/guardar como PDF
+    const win = window.open("", `informe_${s}_${mes}`, "width=900,height=700");
+    win.document.write(html);
+    win.document.close();
+    win.onload = () => { win.focus(); win.print(); };
+  });
+}
+
+function registrarReservaCalendario(payload){
+  RAW_DATA.calendarioReservas = RAW_DATA.calendarioReservas || [];
+  const existing = RAW_DATA.calendarioReservas.find(r => String(r.movil)===String(payload.movil) && r.numeroReserva===payload.numeroReserva);
+  const conFechas = { ...payload, fechaInicio:new Date(payload.fechaInicio), fechaFin:new Date(payload.fechaFin) };
+  if(existing) Object.assign(existing, conFechas);
+  else RAW_DATA.calendarioReservas.push(conFechas);
+  closeReservaModal();
+  renderReclamosTab();
+  enviarRegistro("reserva_calendario", payload);
+  showToast("Reserva cargada en el calendario.");
+}
+
+/* ---- Modal: cargar reclamo ---- */
+function openRecModal(prefill){
+  // Móvil: si es un número, seleccionarlo en el desplegable
+  const selMovil = document.getElementById("recMovil");
+  selMovil.value = prefill?.movil ? String(prefill.movil) : "";
+  document.getElementById("recNumeroReserva").value = prefill?.numeroReserva || "";
+  document.getElementById("recSede").value = prefill?.sede || "CBA";
+  // Mes: si se edita, tomar el mes del registro; si es nuevo, tomar el mes actual
+  document.getElementById("recMesReserva").value = prefill?.mes || MESES_ORDEN[new Date().getMonth()];
+  // Tipo: deducir de campo tipo o del campo reclamo viejo
+  const tipoDeducido = prefill?.tipo || (prefill?.reclamo==="SI" ? "RECLAMO" : "SIN_NOVEDAD");
+  document.getElementById("recTipo").value = tipoDeducido;
+  // Categoría: si coincide con alguna opción del select, elegirla; si no, poner "Otro" y escribirla abajo
+  const cat = prefill?.categoria || "";
+  const selCat = document.getElementById("recCategoriaSelect");
+  const opcionExiste = [...selCat.options].some(o => o.value === cat);
+  selCat.value = cat && !opcionExiste ? "Otro" : cat;
+  document.getElementById("recCategoria").value = (!opcionExiste && cat) ? cat : "";
+  document.getElementById("recDetalle").value = prefill?.detalle || "";
+  document.getElementById("recModalTitulo").textContent = prefill?.editar ? "Editar registro de reserva" : "Cargar reporte de reserva";
+  document.getElementById("recModalBackdrop").dataset.originalKey = prefill?._originalKey || "";
+  document.getElementById("recModalBackdrop").classList.add("open");
+}
+function closeRecModal(){ document.getElementById("recModalBackdrop").classList.remove("open"); }
+
+function registrarReclamo(payload){
+  RAW_DATA.reclamos = RAW_DATA.reclamos || [];
+  // Si viene con _originalKey (edición), buscamos por esa clave para no duplicar
+  const claveOriginal = payload._originalKey;
+  const existing = claveOriginal
+    ? RAW_DATA.reclamos.find(r => `${r.movil}|${r.numeroReserva}` === claveOriginal)
+    : RAW_DATA.reclamos.find(r => String(r.movil)===String(payload.movil) && r.numeroReserva===payload.numeroReserva);
+  const payloadLimpio = { ...payload };
+  delete payloadLimpio._originalKey;
+  if(existing) Object.assign(existing, payloadLimpio);
+  else RAW_DATA.reclamos.push(payloadLimpio);
+  if(payload.reclamo === "SI" || payload.tipo === "RECLAMO"){
+    const key = `${payload.movil}|${payload.numeroReserva}`;
+    STATE.ncEstados[key] = STATE.ncEstados[key] || "abierta";
+  }
+  closeRecModal();
+  renderReclamosTab();
+  enviarRegistro("reclamo", payloadLimpio);
+}
+
+function renderAll(){
+  renderSidebarFilters();
+  renderKPIs();
+  renderKPISubnote();
+  renderPriority();
+  renderRepairs();
+  renderDocumentos();
+  renderGrid();
+}
+
+/* =========================================================================
+   Silueta del vehículo (motorhome) + diagrama de neumáticos
+   ========================================================================= */
+function vehicleSilhouetteSVG(v){
+  const positions = [
+    { key:"DI", cx:38,  cy:130 }, { key:"DD", cx:182, cy:130 },
+    { key:"TI", cx:38,  cy:300 }, { key:"TD", cx:182, cy:300 }
+  ];
+  const tires = positions.map(p => {
+    const t = v.neumaticos[p.key];
+    const color = COLOR_VAR[t.status] || "var(--muted)";
+    const w=22, h=46, x=p.cx-w/2, y=p.cy-h/2;
+    const isLeftSide = (p.key === "DI" || p.key === "TI"); // el lado del medio (interior) es distinto según el costado
+    const hayBanda = t.zona && t.zona !== "pareja";
+    const bandColor = t.status === "sindato" ? "var(--red)" : color; // si marcaron zona pero no mm, lo tratamos como alerta
+    const bandW = w/3;
+    let bandX = x + bandW; // "centro" por defecto
+    if(t.zona === "interior") bandX = isLeftSide ? x + 2*bandW : x;
+    else if(t.zona === "exterior") bandX = isLeftSide ? x : x + 2*bandW;
+    const baseFill = hayBanda ? "var(--panel-3)" : color;
+    return `
+      <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="${baseFill}" stroke="var(--border-strong)" stroke-width="1.2"></rect>
+      ${hayBanda ? `<rect x="${bandX}" y="${y+3}" width="${bandW}" height="${h-6}" rx="3" fill="${bandColor}"></rect>` : ""}`;
+  }).join("");
+
+  return `<svg viewBox="0 0 220 380" width="150" height="260">
+    <path d="M58 20 h104 a10 10 0 0 1 10 10 v36 h-124 v-36 a10 10 0 0 1 10 -10 z" fill="var(--panel-3)" stroke="var(--border)" stroke-width="1.4"></path>
+    <rect x="70" y="28" width="80" height="20" rx="3" fill="var(--bg)" opacity="0.55"></rect>
+    <rect x="30" y="66" width="160" height="290" rx="16" fill="var(--panel-2)" stroke="var(--border)" stroke-width="1.4"></rect>
+    <rect x="42" y="90" width="136" height="34" rx="4" fill="var(--bg)" opacity="0.35"></rect>
+    <line x1="30" y1="200" x2="190" y2="200" stroke="var(--border)" stroke-width="1"></line>
+    ${tires}
+  </svg>`;
+}
+
+function tireInputRows(v){
+  const positions = [["DI","Del. Izq."],["DD","Del. Der."],["TI","Tras. Izq."],["TD","Tras. Der."]];
+  return positions.map(([key,label]) => {
+    const t = v.neumaticos[key];
+    const color = COLOR_VAR[t.status] || "var(--muted)";
+    const zonas = [["","¿Dónde está más gastada?"],["interior","Interior"],["centro","Centro"],["exterior","Exterior"],["pareja","Pareja / uniforme"]];
+    return `
+    <div class="tire-input-row">
+      <span class="tire-dot" style="background:${color}"></span>
+      <span class="tire-pos-label">${label}</span>
+      <input type="number" step="0.5" min="0" max="12" placeholder="mm" value="${t.mm ?? ""}" data-pos="${key}" class="tire-mm-input">
+      <span class="tire-mm-suffix">mm</span>
+      <select data-pos="${key}" class="tire-zona-select">
+        ${zonas.map(([v2,label2]) => `<option value="${v2}" ${t.zona===v2?"selected":""}>${label2}</option>`).join("")}
+      </select>
+    </div>`;
+  }).join("");
+}
+
+function guardarNeumatico(patente, posicion, mm, zona){
+  RAW_DATA.neumaticos = (RAW_DATA.neumaticos||[]).filter(n => !(n.patente===patente && n.posicion===posicion));
+  RAW_DATA.neumaticos.push({ patente, posicion, mm: mm==="" ? null : Number(mm), zona: zona || null });
+  STATE.vehicles = buildVehicles(RAW_DATA);
+  openVehicleModal(patente);
+  renderAll();
+  enviarRegistro("neumatico", { patente, posicion, mm, zona });
+}
+
+/* =========================================================================
+   Salud del vehículo: amortiguadores y elásticos (chequeo manual)
+   ========================================================================= */
+const SALUD_ORDEN = ["bueno","regular","malo"];
+const SALUD_LABEL = { bueno:"Bueno", regular:"Regular", malo:"Malo", sindato:"Sin revisar" };
+
+function saludHtml(v){
+  const card = (tipo, nombre, icon, refKm) => `
+    <div class="salud-card">
+      <span class="salud-icon s-${v.salud[tipo]}">${icon}</span>
+      <div class="salud-info">
+        <div class="salud-name">${nombre}</div>
+        ${refKm!=null ? `<div class="salud-ref">Último registro Excel: ${fmtKm(refKm)} km</div>` : ""}
+      </div>
+      <span class="salud-chip s-${v.salud[tipo]}" data-tipo="${tipo}">${SALUD_LABEL[v.salud[tipo]]}</span>
+    </div>`;
+  return `<div class="salud-cards">${card("amortiguadores","Amortiguadores",ICON_AMORTIGUADOR,null)}${card("elasticos","Elásticos",ICON_ELASTICO,v.elasticosUltimoKm)}</div>`;
+}
+
+function cycleSalud(patente, tipo){
+  const v = STATE.vehicles.find(x => x.patente === patente);
+  if(!v) return;
+  const actual = v.salud[tipo] === "sindato" ? -1 : SALUD_ORDEN.indexOf(v.salud[tipo]);
+  const next = SALUD_ORDEN[(actual+1) % SALUD_ORDEN.length];
+  v.salud[tipo] = next;
+  RAW_DATA.salud = (RAW_DATA.salud||[]).filter(s => !(s.patente===patente && s.tipo===tipo));
+  RAW_DATA.salud.push({ patente, tipo, estado:next });
+  openVehicleModal(patente);
+  enviarRegistro("salud", { patente, tipo, estado:next });
+}
+
+/* =========================================================================
+   Modal de detalle del vehículo
+   ========================================================================= */
+function openVehicleModal(patente){
+  const v = STATE.vehicles.find(x => x.patente === patente);
+  if(!v) return;
+
+  const maintRows = maintBlocksHtml(v);
+
+  const itvColor = { red:"var(--red)", amber:"var(--amber)", green:"var(--green)", sindato:"var(--muted)" };
+  const itvLabel = v.itv.status==="sindato" ? "Sin dato" : v.itv.status==="red" ? "Vencida" : v.itv.status==="amber" ? "Vence pronto" : "Vigente";
+  const itvHtml = `
+    <div class="maint-row">
+      <div class="maint-name">VTO ITV / VTV</div>
+      <div class="maint-right" style="color:${itvColor[v.itv.status]}; width:auto; flex:1; text-align:left;">${v.itv.fecha ? fmtFecha(v.itv.fecha) : "Sin fecha registrada"}</div>
+      <span class="status-pill" style="background:${itvColor[v.itv.status]}22; color:${itvColor[v.itv.status]}">${itvLabel}</span>
+    </div>`;
+
+  const metaItems = [
+    v.meta?.cambioDeUso ? `Cambio de uso: <strong>${v.meta.cambioDeUso}</strong>` : null,
+    v.meta?.vigia ? `Vigía: <strong>${v.meta.vigia}</strong>` : null,
+    v.meta?.filtroParticula ? `Filtro de partícula: <strong>${v.meta.filtroParticula}</strong>` : null,
+    v.meta?.sinCatalizador ? `Sin catalizador: <strong>${v.meta.sinCatalizador}</strong>` : null,
+    v.meta?.asistencias != null ? `Asistencias en ruta: <strong>${v.meta.asistencias}</strong>` : null
+  ].filter(Boolean);
+  const metaHtml = metaItems.length ? `<div style="font-size:12px; color:var(--muted); line-height:1.7;">${metaItems.join(" &nbsp;·&nbsp; ")}</div>` : "";
+
+  const ANGULOS = [["frente","Frente"],["trasera","Trasera"],["lateralIzq","Lat. izq."],["lateralDer","Lat. der."]];
+  function fotoSlotHtml(url, label){
+    const ok = typeof url === "string" && url.startsWith("http");
+    return `<div class="foto-slot">
+      ${ok ? `<img src="${url}" alt="${label}" class="photo-img-sm">` : `<div class="photo-box-sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h3l1.5-2h7L17 7h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="3.5"/></svg></div>`}
+      <span class="foto-slot-label">${label}</span>
+    </div>`;
+  }
+  function rondaHtml(insp, titulo){
+    return `<div class="foto-ronda">
+      <div class="foto-ronda-label">${titulo}${insp && insp.fecha ? ` · ${fmtFecha(insp.fecha)}` : (insp ? "" : " — sin registrar todavía")}</div>
+      <div class="foto-grid">${ANGULOS.map(([key,label]) => fotoSlotHtml(insp ? insp.fotos?.[key] : null, label)).join("")}</div>
+    </div>`;
+  }
+  const galeriaHtml = rondaHtml(v.ultimasInspecciones[0], "Última inspección") + rondaHtml(v.ultimasInspecciones[1] || null, "Inspección anterior");
+
+  // Historial combinado: datos embebidos + servicios de Odoo (si están conectados)
+  const movilNum = Number(v.movil);
+  const roturasEmbed = (RAW_DATA.historialRoturas||[]).filter(r => r.movil === movilNum);
+  const odooSvcs = (RAW_DATA.odooServicios||[]).filter(r => r.movil === movilNum);
+
+  // Unir ambas fuentes, marcando el origen
+  const historialCombinado = [
+    ...roturasEmbed.map(r => ({ km:r.km, texto:r.trabajo, fuente:"Estudio roturas", fecha:null })),
+    ...odooSvcs.map(r => ({ km:r.km, texto:`${r.descripcion}${r.tipoServicio?" ("+r.tipoServicio+")":""}`, fuente:"Odoo", fecha:r.fecha }))
+  ].sort((a,b) => b.km - a.km); // más reciente primero
+
+  const roturasHtml = historialCombinado.length === 0
+    ? `<div class="panel-empty">Sin historial registrado para este móvil.</div>`
+    : historialCombinado.map(r => `
+        <div class="history-row">
+          <span style="font-family:var(--mono);color:var(--muted);min-width:90px;">${fmtKm(r.km)} km</span>
+          <span style="flex:1;font-weight:500;">${r.texto}</span>
+          <span style="font-size:10.5px;color:var(--muted);margin-left:8px;opacity:.7;">${r.fuente}</span>
+        </div>`).join("");
+
+  const history = [0,1,2].map(i => {
+    const fecha = v.fecha ? new Date(v.fecha) : new Date(); fecha.setDate(fecha.getDate() - (i+1)*9);
+    const km = v.km - (i+1)*1800;
+    return `<div class="history-row"><span>${fmtFecha(fecha)}</span><span>${fmtKm(km)} km</span><span>${v.inspector||"—"}</span></div>`;
+  }).join("");
+
+  const reparacionesHtml = v.reparaciones.length === 0
+    ? `<div class="panel-empty">Sin reparaciones registradas.</div>`
+    : v.reparaciones.map(r => `
+      <div class="rep-row">
+        <div class="rep-top"><span class="rep-date">${fmtFecha(r.fecha)} · ${fmtKm(r.km)} km</span>
+        <span class="tag-gravedad" style="background:${{baja:"var(--green-bg)",media:"var(--amber-bg)",alta:"var(--red-bg)"}[r.gravedad]||"var(--amber-bg)"}; color:${{baja:"var(--green)",media:"var(--amber)",alta:"var(--red)"}[r.gravedad]||"var(--amber)"}">${GRAVEDAD_LABEL[r.gravedad]||"Media"}</span></div>
+        <div class="rep-desc">${r.descripcion}</div>
+      </div>`).join("");
+
+  document.getElementById("vehicleModal").innerHTML = `
+    <button class="modal-close" data-close-vehicle>✕</button>
+    <div class="modal-head">
+      <div>
+        <span class="plate">${v.patente}<span class="movil-tag">Móvil ${v.movil}</span></span>
+        <div class="model">${v.modelo||""}</div>
+        ${v.zona ? `<div class="zona-tag">${iconPin}${v.zona}</div>` : ""}
+      </div>
+      <span class="status-pill status-${v.overall}">${STATUS_LABEL[v.overall]}</span>
+    </div>
+
+    <div class="health-summary">
+      <div class="hs-item"><span class="hs-dot" style="background:var(--red)"></span><span class="hs-num">${v.items.filter(i=>i.status==="red").length}</span><span class="hs-label">vencidos</span></div>
+      <div class="hs-item"><span class="hs-dot" style="background:var(--amber)"></span><span class="hs-num">${v.items.filter(i=>i.status==="amber").length}</span><span class="hs-label">próximos</span></div>
+      <div class="hs-item"><span class="hs-dot" style="background:var(--green)"></span><span class="hs-num">${v.items.filter(i=>i.status==="green").length}</span><span class="hs-label">al día</span></div>
+    </div>
+
+    <div class="modal-block">
+      <div class="section-label">Datos generales</div>
+      <div class="modal-meta">
+        <div>Km actual<strong>${fmtKm(v.km)} km</strong></div>
+        <div>Última inspección<strong>${fmtFecha(v.fecha)}</strong></div>
+        <div>Inspector<strong>${v.inspector||"—"}</strong></div>
+      </div>
+      ${metaHtml}
+    </div>
+
+    <div class="modal-block">
+      <div class="section-label">Documentación</div>
+      ${itvHtml}
+    </div>
+
+    <div class="modal-block">
+      <div class="section-label">Mantenimiento por ítem</div>
+      ${maintRows}
+      ${(v.alineacionUltimoKm!=null) ? `<div class="info-line">Última alineación y balanceo registrada: ${fmtKm(v.alineacionUltimoKm)} km (hace ${fmtKm(v.km - v.alineacionUltimoKm)} km).</div>` : ""}
+    </div>
+
+    <div class="modal-block">
+      <div class="section-label">Salud del vehículo</div>
+      <div class="tire-wrap">
+        <div>${vehicleSilhouetteSVG(v)}</div>
+        <div style="flex:1; min-width:220px;">
+          ${tireInputRows(v)}
+        </div>
+      </div>
+      <div class="info-line" style="margin-bottom:8px;">Cargá los mm de huella de cada cubierta y dónde está más gastada (rueda verde ≥3mm, amarilla 1.6–3mm, roja ≤1.6mm — límite legal).</div>
+      ${saludHtml(v)}
+    </div>
+
+    <div class="modal-block">
+      <div class="section-label">Reparaciones / acciones correctivas
+        <span class="link-btn" id="addRepFromModal">+ agregar</span>
+      </div>
+      ${reparacionesHtml}
+    </div>
+
+    <div class="modal-block">
+      <div class="section-label">Fotos exteriores · últimas 2 inspecciones</div>
+      ${galeriaHtml}
+      <div class="info-line">Se actualiza solo a medida que entran inspecciones nuevas desde AppSheet — no hace falta tocar nada.</div>
+    </div>
+
+    <div class="modal-block">
+      <div class="section-label">Historial de roturas / reparaciones mayores</div>
+      ${roturasHtml}
+    </div>
+
+    <div class="modal-block">
+      <div class="section-label">Historial reciente</div>
+      ${history}
+    </div>
+  `;
+
+  document.getElementById("vehicleModal").querySelector("[data-close-vehicle]").addEventListener("click", closeVehicleModal);
+  document.getElementById("vehicleModal").querySelectorAll(".maint-check").forEach(btn => btn.addEventListener("click", () => openMantModal(v.patente, btn.dataset.item)));
+  document.getElementById("vehicleModal").querySelectorAll(".maint-postpone").forEach(btn => btn.addEventListener("click", () => openPostModal(v.patente, btn.dataset.item)));
+  document.getElementById("vehicleModal").querySelectorAll(".tire-mm-input").forEach(inp => inp.addEventListener("change", () => {
+    const pos = inp.dataset.pos;
+    const zonaSel = document.getElementById("vehicleModal").querySelector(`.tire-zona-select[data-pos="${pos}"]`);
+    guardarNeumatico(v.patente, pos, inp.value, zonaSel ? zonaSel.value : "");
+  }));
+  document.getElementById("vehicleModal").querySelectorAll(".tire-zona-select").forEach(sel => sel.addEventListener("change", () => {
+    const pos = sel.dataset.pos;
+    const mmInp = document.getElementById("vehicleModal").querySelector(`.tire-mm-input[data-pos="${pos}"]`);
+    guardarNeumatico(v.patente, pos, mmInp ? mmInp.value : "", sel.value);
+  }));
+  document.getElementById("vehicleModal").querySelectorAll(".salud-chip").forEach(chip => chip.addEventListener("click", () => cycleSalud(v.patente, chip.dataset.tipo)));
+  document.getElementById("addRepFromModal").addEventListener("click", () => openRepModal(v.patente));
+
+  document.getElementById("vehicleModalBackdrop").classList.add("open");
+}
+function closeVehicleModal(){ document.getElementById("vehicleModalBackdrop").classList.remove("open"); }
+
+const STATUS_TITLE = { red:"Vencidos", amber:"Próximos a vencer", green:"Al día" };
+
+function openFullListModal(status){
+  const zonaLabel = STATE.zona === "todas" ? "toda la flota" : STATE.zona;
+  const flat = getFlatItems().filter(it => it.status === status).sort((a,b) => a.restante - b.restante);
+
+  document.getElementById("fullListTitle").textContent = `${STATUS_TITLE[status]} — ${zonaLabel} (${flat.length})`;
+  const body = document.getElementById("fullListBody");
+  if(flat.length === 0){
+    body.innerHTML = `<div class="panel-empty">No hay ítems en este estado, en esta vista.</div>`;
+  }else{
+    body.innerHTML = flat.map(it => {
+      const rightText = it.restante > 0 ? `Faltan ${fmtKm(it.restante)} km` : `Vencido ${fmtKm(Math.abs(it.restante))} km`;
+      return `
+      <div class="list-row" data-patente="${it.patente}">
+        <span class="list-plate">${it.patente}<span class="movil-tag">M${it.movil}</span></span>
+        <span class="list-title">${it.item}</span>
+        <span class="list-right" style="color:${COLOR_VAR[it.status]}">${rightText}</span>
+      </div>`;
+    }).join("");
+    body.querySelectorAll(".list-row").forEach(row => row.addEventListener("click", () => {
+      closeFullListModal();
+      openVehicleModal(row.dataset.patente);
+    }));
+  }
+  document.getElementById("fullListModalBackdrop").classList.add("open");
+}
+function closeFullListModal(){ document.getElementById("fullListModalBackdrop").classList.remove("open"); }
+
+/* =========================================================================
+   Catálogo de mantenimientos (alta / edición / borrado)
+   ========================================================================= */
+const CATEGORIA_LABEL = { motor:"Motor y transmisión", frenos:"Frenos", neumaticos:"Neumáticos", correas:"Correas", otros:"Otros" };
+const iconTrash = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>`;
+
+function renderCatalogoList(){
+  const list = RAW_DATA.catalogo || [];
+  document.getElementById("catalogoList").innerHTML = list.map((c,idx) => `
+    <div class="cat-row" data-idx="${idx}">
+      <span class="cat-row-name">${c.item}</span>
+      <select class="cat-edit-categoria" data-idx="${idx}">
+        ${Object.entries(CATEGORIA_LABEL).map(([k,l]) => `<option value="${k}" ${c.categoria===k?"selected":""}>${l}</option>`).join("")}
+      </select>
+      <input type="number" class="cat-edit-intervalo" data-idx="${idx}" value="${c.intervaloKm}">
+      <span class="tire-mm-suffix">km</span>
+      <span class="cat-row-delete" data-idx="${idx}" title="Eliminar del catálogo">${iconTrash}</span>
+    </div>`).join("");
+
+  document.querySelectorAll(".cat-edit-categoria").forEach(sel => sel.addEventListener("change", () => {
+    const c = RAW_DATA.catalogo[sel.dataset.idx]; c.categoria = sel.value;
+    renderAll(); enviarRegistro("catalogo_set", { item:c.item, intervaloKm:c.intervaloKm, categoria:c.categoria });
+  }));
+  document.querySelectorAll(".cat-edit-intervalo").forEach(inp => inp.addEventListener("change", () => {
+    const c = RAW_DATA.catalogo[inp.dataset.idx]; c.intervaloKm = Number(inp.value)||0;
+    renderAll(); enviarRegistro("catalogo_set", { item:c.item, intervaloKm:c.intervaloKm, categoria:c.categoria });
+  }));
+  document.querySelectorAll(".cat-row-delete").forEach(btn => btn.addEventListener("click", () => {
+    const c = RAW_DATA.catalogo[btn.dataset.idx];
+    if(!confirm(`¿Eliminar "${c.item}" del catálogo? Los vehículos que ya lo tienen cargado no se borran, solo deja de aparecer como opción para agregar a otros.`)) return;
+    RAW_DATA.catalogo.splice(btn.dataset.idx, 1);
+    renderCatalogoList(); renderAll();
+    enviarRegistro("catalogo_eliminar", { item:c.item });
+  }));
+}
+
+function openCatalogoModal(){
+  renderCatalogoList();
+  document.getElementById("catNuevoNombre").value = "";
+  document.getElementById("catNuevoIntervalo").value = "";
+  document.getElementById("catalogoModalBackdrop").classList.add("open");
+}
+function closeCatalogoModal(){ document.getElementById("catalogoModalBackdrop").classList.remove("open"); }
+
+document.getElementById("catNuevoAgregar").addEventListener("click", () => {
+  const item = document.getElementById("catNuevoNombre").value.trim();
+  const categoria = document.getElementById("catNuevoCategoria").value;
+  const intervaloKm = Number(document.getElementById("catNuevoIntervalo").value);
+  if(!item || !intervaloKm){ showToast("Completá el nombre y el intervalo en km.", true); return; }
+  if((RAW_DATA.catalogo||[]).some(c => c.item.toLowerCase() === item.toLowerCase())){ showToast("Ya existe un ítem con ese nombre.", true); return; }
+  RAW_DATA.catalogo = RAW_DATA.catalogo || [];
+  RAW_DATA.catalogo.push({ item, intervaloKm, categoria });
+  document.getElementById("catNuevoNombre").value = "";
+  document.getElementById("catNuevoIntervalo").value = "";
+  renderCatalogoList();
+  renderAll();
+  enviarRegistro("catalogo_set", { item, intervaloKm, categoria });
+  showToast(`"${item}" agregado al catálogo. Ahora podés cargarlo en cualquier vehículo desde "Registrar mantenimiento".`);
+});
+
+document.getElementById("catalogoBtn").addEventListener("click", openCatalogoModal);
+document.querySelectorAll("[data-close-catalogo]").forEach(b => b.addEventListener("click", closeCatalogoModal));
+
+/* =========================================================================
+   Modales de registro (mantenimiento / reparación)
+   ========================================================================= */
+function fillVehicleSelect(select, selected){
+  select.innerHTML = STATE.vehicles.map(v => `<option value="${v.patente}">Móvil ${v.movil} — ${v.patente}${v.modelo?" — "+v.modelo:""}</option>`).join("");
+  if(selected) select.value = selected;
+}
+
+function openMantModal(prefillPatente, prefillItem){
+  const patSel = document.getElementById("mantPatente");
+  const itemSel = document.getElementById("mantItem");
+  fillVehicleSelect(patSel, prefillPatente);
+
+  function refreshItems(){
+    const v = STATE.vehicles.find(x => x.patente === patSel.value);
+    const yaCargados = new Set((v?v.items:[]).map(it=>it.item));
+    itemSel.innerHTML = (RAW_DATA.catalogo||[]).map(c =>
+      `<option value="${c.item}">${c.item}${yaCargados.has(c.item)?"":" (nuevo para este vehículo)"}</option>`
+    ).join("");
+    if(prefillItem) itemSel.value = prefillItem;
+    actualizarKmSugerido();
+  }
+  function actualizarKmSugerido(){
+    const v = STATE.vehicles.find(x => x.patente === patSel.value);
+    if(!v) { document.getElementById("mantKm").value = ""; document.getElementById("mantKmHint").textContent = ""; return; }
+    const cat = getCatalogoItem(itemSel.value);
+    const sugerido = v.km + (cat ? cat.intervaloKm : 0);
+    document.getElementById("mantKm").value = sugerido;
+    document.getElementById("mantKmHint").textContent = cat
+      ? `Km actual (${fmtKm(v.km)}) + intervalo del catálogo (${fmtKm(cat.intervaloKm)} km). Lo podés ajustar a mano.`
+      : "Este ítem no tiene intervalo en el catálogo todavía — completalo a mano.";
+  }
+  patSel.onchange = refreshItems;
+  itemSel.onchange = actualizarKmSugerido;
+  refreshItems();
+  document.getElementById("mantFecha").value = todayISO();
+  document.getElementById("mantNotas").value = "";
+  document.getElementById("mantModalBackdrop").classList.add("open");
+}
+function closeMantModal(){ document.getElementById("mantModalBackdrop").classList.remove("open"); }
+
+function openRepModal(prefillPatente){
+  const patSel = document.getElementById("repPatente");
+  fillVehicleSelect(patSel, prefillPatente);
+  patSel.onchange = () => {
+    const v = STATE.vehicles.find(x => x.patente === patSel.value);
+    document.getElementById("repKm").value = v ? v.km : "";
+  };
+  patSel.onchange();
+  document.getElementById("repFecha").value = todayISO();
+  document.getElementById("repDescripcion").value = "";
+  document.getElementById("repGravedad").value = "media";
+  document.getElementById("repModalBackdrop").classList.add("open");
+}
+function closeRepModal(){ document.getElementById("repModalBackdrop").classList.remove("open"); }
+
+function openPostModal(prefillPatente, prefillItem){
+  const patSel = document.getElementById("postPatente");
+  const itemSel = document.getElementById("postItem");
+  fillVehicleSelect(patSel, prefillPatente);
+
+  function refreshItems(){
+    const v = STATE.vehicles.find(x => x.patente === patSel.value);
+    itemSel.innerHTML = (v ? v.items : []).map(it => `<option value="${it.item}">${it.item}</option>`).join("");
+    if(prefillItem) itemSel.value = prefillItem;
+  }
+  patSel.onchange = refreshItems;
+  refreshItems();
+  document.getElementById("postKmExtra").value = "";
+  document.getElementById("postMotivo").value = "";
+  document.getElementById("postAutorizado").value = "";
+  document.getElementById("postFecha").value = todayISO();
+  document.getElementById("postModalBackdrop").classList.add("open");
+}
+function closePostModal(){ document.getElementById("postModalBackdrop").classList.remove("open"); }
+
+function registrarMantenimiento(payload){
+  const reg = RAW_DATA.mantenimiento.find(m => m.patente===payload.patente && m.item===payload.item);
+  if(reg) reg.proximoKm = payload.km;
+  else RAW_DATA.mantenimiento.push({ patente:payload.patente, item:payload.item, proximoKm:payload.km });
+  RAW_DATA.postergaciones = (RAW_DATA.postergaciones||[]).filter(p => !(p.patente===payload.patente && p.item===payload.item));
+  STATE.vehicles = buildVehicles(RAW_DATA);
+  closeMantModal();
+  // si el modal de detalle estaba abierto para este vehículo, lo refrescamos
+  if(document.getElementById("vehicleModalBackdrop").classList.contains("open")) openVehicleModal(payload.patente);
+  renderAll();
+  enviarRegistro("mantenimiento_realizado", payload);
+}
+
+function registrarReparacion(payload){
+  RAW_DATA.reparaciones = RAW_DATA.reparaciones || [];
+  RAW_DATA.reparaciones.push({ ...payload, fecha:new Date(payload.fecha) });
+  STATE.vehicles = buildVehicles(RAW_DATA);
+  closeRepModal();
+  if(document.getElementById("vehicleModalBackdrop").classList.contains("open")) openVehicleModal(payload.patente);
+  renderAll();
+  enviarRegistro("reparacion", payload);
+}
+
+function registrarPostergacion(payload){
+  const reg = RAW_DATA.mantenimiento.find(m => m.patente===payload.patente && m.item===payload.item);
+  if(reg) reg.proximoKm = (reg.proximoKm||0) + Number(payload.kmExtra||0);
+
+  RAW_DATA.postergaciones = (RAW_DATA.postergaciones||[]).filter(p => !(p.patente===payload.patente && p.item===payload.item));
+  RAW_DATA.postergaciones.push({ ...payload, fecha:new Date(payload.fecha) });
+  STATE.vehicles = buildVehicles(RAW_DATA);
+  closePostModal();
+  if(document.getElementById("vehicleModalBackdrop").classList.contains("open")) openVehicleModal(payload.patente);
+  renderAll();
+  enviarRegistro("postergacion", payload);
+}
+
+async function enviarRegistro(tipo, payload){
+  if(!CONFIG.API_URL){ showToast("Guardado solo en esta pantalla. Conectá la API para que se guarde para todo el equipo.", true); return; }
+  try{
+    await fetch(CONFIG.API_URL, { method:"POST", mode:"no-cors", headers:{ "Content-Type":"text/plain;charset=utf-8" }, body: JSON.stringify({ tipo, ...payload }) });
+    showToast("Guardado y sincronizado.");
+  }catch(e){
+    console.warn("No se pudo guardar en el servidor:", e);
+    showToast("No se pudo conectar al servidor. Quedó guardado solo acá.", true);
+  }
+}
+
+/* =========================================================================
+   Carga de datos
+   ========================================================================= */
+async function loadAndRender(){
+  let data, isMock = CONFIG.USE_MOCK_DATA;
+  try{
+    data = isMock ? buildMockData() : await loadRealData();
+  }catch(e){
+    console.warn("No se pudo conectar a Google Sheets, se muestran datos de ejemplo.", e);
+    data = buildMockData();
+    isMock = true;
+  }
+  RAW_DATA = data;
+  STATE.vehicles = buildVehicles(data);
+  console.log("DIAGNÓSTICO FINAL — isMock:", isMock, "| vehículos construidos:", STATE.vehicles.length, "| inspecciones recibidas:", (data.inspecciones||[]).length, "| mantenimiento recibido:", (data.mantenimiento||[]).length);
+  document.getElementById("modeBadge").textContent = isMock ? "Tu Excel (sin Sheets)" : "Datos en vivo";
+  document.getElementById("syncInfo").textContent = "Actualizado " + new Date().toLocaleTimeString("es-AR");
+  renderAll();
+}
+
+/* =========================================================================
+   Eventos generales
+   ========================================================================= */
+document.getElementById("searchInput").addEventListener("input", e => { STATE.search = e.target.value; renderGrid(); });
+document.getElementById("refreshBtn").addEventListener("click", e => {
+  e.currentTarget.classList.add("spin");
+  loadAndRender().finally(() => setTimeout(()=>e.currentTarget.classList.remove("spin"), 400));
+});
+document.getElementById("connectBtn").addEventListener("click", () => document.getElementById("infoModalBackdrop").classList.add("open"));
+document.getElementById("openMantBtn").addEventListener("click", () => openMantModal());
+document.getElementById("openRepBtn").addEventListener("click", () => openRepModal());
+document.querySelectorAll("[data-close-info]").forEach(b => b.addEventListener("click", () => document.getElementById("infoModalBackdrop").classList.remove("open")));
+document.querySelectorAll("[data-close-mant]").forEach(b => b.addEventListener("click", closeMantModal));
+document.querySelectorAll("[data-close-rep]").forEach(b => b.addEventListener("click", closeRepModal));
+document.querySelectorAll("[data-close-post]").forEach(b => b.addEventListener("click", closePostModal));
+
+document.getElementById("mantSubmit").addEventListener("click", () => {
+  const patente = document.getElementById("mantPatente").value;
+  const item = document.getElementById("mantItem").value;
+  const km = Number(document.getElementById("mantKm").value);
+  const fecha = document.getElementById("mantFecha").value;
+  const notas = document.getElementById("mantNotas").value;
+  if(!patente || !item || !km){ showToast("Completá vehículo, ítem y km.", true); return; }
+  registrarMantenimiento({ patente, item, km, fecha, notas });
+});
+
+document.getElementById("repSubmit").addEventListener("click", () => {
+  const patente = document.getElementById("repPatente").value;
+  const km = Number(document.getElementById("repKm").value);
+  const fecha = document.getElementById("repFecha").value;
+  const descripcion = document.getElementById("repDescripcion").value.trim();
+  const gravedad = document.getElementById("repGravedad").value;
+  if(!patente || !descripcion){ showToast("Completá vehículo y descripción.", true); return; }
+  registrarReparacion({ patente, km, fecha, descripcion, gravedad });
+});
+
+document.getElementById("postSubmit").addEventListener("click", () => {
+  const patente = document.getElementById("postPatente").value;
+  const item = document.getElementById("postItem").value;
+  const kmExtra = Number(document.getElementById("postKmExtra").value);
+  const motivo = document.getElementById("postMotivo").value.trim();
+  const autorizadoPor = document.getElementById("postAutorizado").value.trim();
+  const fecha = document.getElementById("postFecha").value;
+  if(!patente || !item || !kmExtra || !motivo){ showToast("Completá vehículo, ítem, km y motivo.", true); return; }
+  registrarPostergacion({ patente, item, kmExtra, motivo, autorizadoPor, fecha });
+});
+
+document.querySelectorAll("[data-close-fulllist]").forEach(b => b.addEventListener("click", closeFullListModal));
+[document.getElementById("vehicleModalBackdrop"), document.getElementById("infoModalBackdrop"), document.getElementById("mantModalBackdrop"), document.getElementById("repModalBackdrop"), document.getElementById("postModalBackdrop"), document.getElementById("fullListModalBackdrop"), document.getElementById("catalogoModalBackdrop")].forEach(bd => {
+  bd.addEventListener("click", e => { if(e.target === bd) bd.classList.remove("open"); });
+});
+document.addEventListener("keydown", e => {
+  if(e.key === "Escape") document.querySelectorAll(".modal-backdrop.open").forEach(bd => bd.classList.remove("open"));
+});
+
+document.querySelectorAll(".top-tab").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+
+document.getElementById("openInformeBtn").addEventListener("click", () => document.getElementById("informeModalBackdrop").classList.add("open"));
+document.querySelectorAll("[data-close-informe]").forEach(b => b.addEventListener("click", () => document.getElementById("informeModalBackdrop").classList.remove("open")));
+document.getElementById("informeModalBackdrop").addEventListener("click", e => { if(e.target===e.currentTarget) document.getElementById("informeModalBackdrop").classList.remove("open"); });
+document.getElementById("informeSubmit").addEventListener("click", () => {
+  const mes = document.getElementById("informeMes").value;
+  const sede = document.getElementById("informeSede").value;
+  // Tomar reseñas del STATE para ese mes (acumulando todas las fuentes/sedes)
+  const resenasDelMes = (STATE.resenas||[]).filter(r => r.mes===mes || mes==="todas");
+  const resenas = {
+    cinco: resenasDelMes.reduce((s,r)=>s+(r.cinco||0),0),
+    total: resenasDelMes.reduce((s,r)=>s+(r.total||0),0),
+  };
+  const observacion = document.getElementById("informeObservacion").value.trim();
+  document.getElementById("informeModalBackdrop").classList.remove("open");
+  generarInformePDF(mes, sede, resenas, observacion);
+});
+
+document.getElementById("openResenasBtn").addEventListener("click", () => openResenasModal());
+document.querySelectorAll("[data-close-resenas]").forEach(b => b.addEventListener("click", closeResenasModal));
+document.getElementById("resenasModalBackdrop").addEventListener("click", e => { if(e.target===e.currentTarget) closeResenasModal(); });
+document.getElementById("resenasSubmit").addEventListener("click", () => {
+  const mes = document.getElementById("resenasMes").value;
+  const sede = document.getElementById("resenasSede").value;
+  const cinco = Number(document.getElementById("resenas5m").value)||0;
+  const total = Number(document.getElementById("resenasTotalm").value)||0;
+  const fuente = document.getElementById("resenasFuente").value;
+  registrarResenas({ mes, sede, cinco, total, fuente });
+});
+
+document.getElementById("openReservaBtn").addEventListener("click", () => openReservaModal());
+document.querySelectorAll("[data-close-reserva]").forEach(b => b.addEventListener("click", closeReservaModal));
+document.getElementById("reservaModalBackdrop").addEventListener("click", e => { if(e.target === e.currentTarget) closeReservaModal(); });
+document.getElementById("reservaSubmit").addEventListener("click", () => {
+  const movil = document.getElementById("reservaMovil").value.trim();
+  const numeroReserva = document.getElementById("reservaNumero").value.trim();
+  const sede = document.getElementById("reservaSede").value;
+  const cliente = document.getElementById("reservaCliente").value.trim();
+  const fechaInicio = document.getElementById("reservaFechaInicio").value;
+  const fechaFin = document.getElementById("reservaFechaFin").value;
+  if(!movil || !numeroReserva || !fechaInicio || !fechaFin){ showToast("Completá móvil, n° de reserva y las dos fechas.", true); return; }
+  registrarReservaCalendario({ movil:Number(movil), numeroReserva, sede, cliente, fechaInicio, fechaFin });
+});
+
+document.getElementById("openRecBtn").addEventListener("click", () => openRecModal());
+document.getElementById("refreshBtnRec").addEventListener("click", e => {
+  e.currentTarget.classList.add("spin");
+  loadAndRender().then(()=>{ if(STATE.tab==="reclamos") renderReclamosTab(); }).finally(() => setTimeout(()=>e.currentTarget.classList.remove("spin"), 400));
+});
+document.querySelectorAll("[data-close-rec]").forEach(b => b.addEventListener("click", closeRecModal));
+document.getElementById("recModalBackdrop").addEventListener("click", e => { if(e.target === e.currentTarget) closeRecModal(); });
+
+document.getElementById("recSubmit").addEventListener("click", () => {
+  const movil = document.getElementById("recMovil").value.trim();
+  const numeroReserva = document.getElementById("recNumeroReserva").value.trim();
+  const sede = document.getElementById("recSede").value;
+  const mes = document.getElementById("recMesReserva").value;
+  const tipo = document.getElementById("recTipo").value;
+  // Categoría: si eligió "Otro" o dejó el select vacío, usar el campo de texto libre
+  const catSelect = document.getElementById("recCategoriaSelect").value;
+  const catLibre = document.getElementById("recCategoria").value.trim();
+  const categoria = (catSelect === "Otro" || !catSelect) ? catLibre : catSelect;
+  const detalle = document.getElementById("recDetalle").value.trim();
+  const originalKey = document.getElementById("recModalBackdrop").dataset.originalKey || null;
+  if(!movil || !numeroReserva){ showToast("Completá móvil y N° de reserva.", true); return; }
+  const reclamo = tipo === "RECLAMO" ? "SI" : "NO";
+  registrarReclamo({ mes, movil:Number(movil), numeroReserva, sede, tipo, reclamo, categoria, detalle, _originalKey:originalKey });
+});
+
+document.getElementById("recCalPrev").addEventListener("click", () => {
+  STATE.recCalMonth--; if(STATE.recCalMonth<0){ STATE.recCalMonth=11; STATE.recCalYear--; }
+  renderRecCalendar();
+});
+document.getElementById("recCalNext").addEventListener("click", () => {
+  STATE.recCalMonth++; if(STATE.recCalMonth>11){ STATE.recCalMonth=0; STATE.recCalYear++; }
+  renderRecCalendar();
+});
+
+loadAndRender();
+
+if(CONFIG.AUTO_REFRESH_MINUTES > 0){
+  setInterval(() => {
+    const anyOpen = document.querySelector(".modal-backdrop.open");
+    if(anyOpen) return;
+    loadAndRender();
+  }, CONFIG.AUTO_REFRESH_MINUTES * 60 * 1000);
+}
+</script>
+</body>
+</html>
